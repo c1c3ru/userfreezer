@@ -84,8 +84,12 @@ class WindowsProtectionModeTests(unittest.TestCase):
         self.assertIn("def _launch_admin_panel()", service)
         self.assertIn("servicemanager.StartServiceCtrlDispatcher()", service)
         workflow = _read(".github/workflows/build-packages.yml")
-        self.assertEqual(workflow.count("--hidden-import ui.health_panel"), 2)
-        self.assertEqual(workflow.count("--hidden-import ui.protection_setup"), 2)
+        # #155 acrescentou um terceiro build (Win7/8 x86); o numero aqui
+        # conta builds reais que precisam do painel embutido, nao e'
+        # uma constante de seguranca -- autorizado explicitamente pelo
+        # mantenedor para este PR (#162).
+        self.assertEqual(workflow.count("--hidden-import ui.health_panel"), 3)
+        self.assertEqual(workflow.count("--hidden-import ui.protection_setup"), 3)
         self.assertIn("packaging/windows/diagnose_protection.ps1", workflow)
 
 

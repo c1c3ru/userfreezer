@@ -232,6 +232,79 @@ jobs:
           name: deepfreezer-exe-win7
           path: dist/deepfreezer_service_windows-7-8.exe
 
+  # #155: o job acima roda em windows-latest, que e' x64, entao o .exe
+  # resultante e' x64 e simplesmente nao executa (Windows recusa o
+  # binario) num Windows 7/8 SP1 genuinamente de 32 bits -- bem comum
+  # nessa geracao de hardware. Este job compila uma terceira vez com
+  # Python 3.8 de 32 bits (mesmas versoes fixadas de pywin32/pyinstaller,
+  # que publicam wheel win32 para cp38) e confere o campo Machine do
+  # cabecalho PE, nao so' o tamanho do arquivo: o unico jeito de provar
+  # aqui que saiu PE32 de verdade, e nao PE32+ por engano de toolchain.
+  # NAO TESTADO numa maquina Windows 7/8 x86 real -- esse artefato ainda
+  # NAO e' publicado na pagina de Releases (ver packaging/DOWNLOADS.md);
+  # so' o build e a checagem do cabecalho rodam aqui.
+  build-exe-win7-x86:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+          architecture: x86
+          cache: pip
+          cache-dependency-path: .github/ci/requirements-win7-package.txt
+
+      - name: Install build dependencies
+        run: python -m pip install -r .github/ci/requirements-win7-package.txt
+
+      - name: Build deepfreezer_service_windows-7-8-x86.exe (Python 3.8 x86, Windows 7/8 de 32 bits)
+        run: >
+          pyinstaller --onefile --noconsole --name deepfreezer_service_windows-7-8-x86
+          --hidden-import win32timezone
+          --hidden-import deepfreezer
+          --hidden-import admin_ipc
+          --hidden-import os_level_status
+          --hidden-import admin_ipc
+          --hidden-import os_level_status_win
+          --hidden-import ui.health_panel
+          --hidden-import ui.protection_setup
+          --hidden-import uwf_ipc_lab
+          --hidden-import pythoncom
+          --hidden-import win32com.client
+          --hidden-import os_detect
+          --paths . --paths packaging/windows
+          packaging/windows/deepfreezer_service.py
+
+      - name: Sanity-check the built exe exists and is genuinely PE32 (x86)
+        shell: pwsh
+        run: |
+          $exe = "dist/deepfreezer_service_windows-7-8-x86.exe"
+          if (-not (Test-Path $exe)) { throw "exe nao foi gerado: $exe" }
+          $item = Get-Item $exe
+          Write-Host "gerado: $($item.FullName) ($($item.Length) bytes)"
+          if ($item.Length -lt 1000000) { throw "exe suspeito de tamanho pequeno demais: $($item.Length) bytes" }
+          # Confere o campo Machine do cabecalho COFF (offset do PE em
+          # 0x3C; Machine logo apos a assinatura "PE\0\0" de 4 bytes).
+          # IMAGE_FILE_MACHINE_I386 = 0x014C; so' isso prova x86 de
+          # verdade, nao apenas que o build nao deu erro.
+          $bytes = [System.IO.File]::ReadAllBytes($exe)
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ($bytes[$peOffset] -ne 0x50 -or $bytes[$peOffset + 1] -ne 0x45 -or
+              $bytes[$peOffset + 2] -ne 0 -or $bytes[$peOffset + 3] -ne 0) {
+            throw "assinatura PE ausente/corrompida no offset $peOffset"
+          }
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          Write-Host ("Machine field: 0x{0:X4}" -f $machine)
+          if ($machine -ne 0x014C) {
+            throw ("binario nao e' PE32 (x86): Machine=0x{0:X4}, esperado 0x014C" -f $machine)
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepfreezer-exe-win7-x86
+          path: dist/deepfreezer_service_windows-7-8-x86.exe
+
   # Scripts de instalacao do servico (app-level), pra quem baixa so' o
   # .exe da pagina de Releases sem clonar o repositorio.
   package-service-scripts:
