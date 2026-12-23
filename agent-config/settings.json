@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "mode": "manual",
+  "beforeEdit": "python .agent/hooks/governed_agent.py pre-edit <path>",
+  "beforeCompletion": "python .agent/hooks/governed_agent.py verify",
+  "failureMeans": "blocked; report pending, never claim tests passed",
+  "merge": "manual maintainer approval required"
+}
