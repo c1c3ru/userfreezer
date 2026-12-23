@@ -29,6 +29,7 @@ _OS_SCOPES = frozenset(("directory", "volume", "rootfs", "unknown",
                         "application-level", "os-level"))
 _OS_STRATEGIES = frozenset(("overlayfs", "uwf", "ewf", "fbwf", "vhdx",
                             "unknown", "none"))
+_SPACE_STATES = frozenset(("ok", "degraded", "critical", "unavailable"))
 _PENDING_TYPES = ("W", "M", "D")
 
 
@@ -75,6 +76,9 @@ def sanitize_diagnostic(snapshot):
         pending = entry.get("pending_ops")
         if not isinstance(pending, dict):
             pending = {}
+        overlay_space = entry.get("overlay_space")
+        if not isinstance(overlay_space, dict):
+            overlay_space = {}
         safe["targets"].append({
             "id": "target-%03d" % i,
             "api_state": _enum(entry.get("state"), _TARGET_STATES),
@@ -83,6 +87,13 @@ def sanitize_diagnostic(snapshot):
             "baseline_paths": _count(entry.get("baseline_paths")),
             "overlay_bytes": _count(entry.get("overlay_bytes")),
             "overlay_size_partial": entry.get("overlay_size_partial") is True,
+            # Only the abstract state/percent leave the host; raw byte
+            # totals would disclose the real volume size.
+            "overlay_space": {
+                "state": _enum(overlay_space.get("state"), _SPACE_STATES,
+                               "unavailable"),
+                "free_percent": _count(overlay_space.get("free_percent")),
+            },
             "pending_ops": {
                 key: _count(pending.get(key)) for key in _PENDING_TYPES
             },

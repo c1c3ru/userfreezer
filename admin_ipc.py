@@ -8,6 +8,7 @@ Nenhuma senha/credencial e enviada pela UI ou aceita neste protocolo.
 import json
 import os
 import secrets
+import shutil
 import socket
 import struct
 import threading
@@ -102,6 +103,43 @@ def overlay_usage(path, file_limit=5000):
             if stat.S_ISREG(info.st_mode):
                 total += info.st_size
     return total, False
+
+
+# Below these free-percent floors the operator needs a clear signal before
+# the volume actually fills up; "Running" service health alone hides this.
+_CRITICAL_FREE_PERCENT = 5
+_DEGRADED_FREE_PERCENT = 15
+
+
+def overlay_space_state(path, usage=None):
+    """Read-only free-space state for the volume `path` lives on (#154).
+
+    Never invents a number: any lookup failure or implausible result (the
+    stdlib contract broken, a negative byte count, a zero-byte volume)
+    reports `unavailable` rather than guessing 0% or 100%. This is about
+    the *volume's* free space, distinct from overlay_usage()'s own
+    payload-size count, and from the application-level health in
+    enforcement_health.py: a healthy API and a full disk are different
+    failures.
+    """
+    disk_usage = usage or shutil.disk_usage
+    try:
+        total, _used, free = disk_usage(path)
+    except (OSError, ValueError, TypeError):
+        total = free = None
+    if (type(total) is not int or type(free) is not int or
+            total <= 0 or free < 0 or free > total):
+        return {"state": "unavailable", "total_bytes": None,
+                "free_bytes": None, "free_percent": None}
+    free_percent = free * 100 // total
+    if free_percent <= _CRITICAL_FREE_PERCENT:
+        state = "critical"
+    elif free_percent <= _DEGRADED_FREE_PERCENT:
+        state = "degraded"
+    else:
+        state = "ok"
+    return {"state": state, "total_bytes": total, "free_bytes": free,
+            "free_percent": free_percent}
 
 
 class Broker(object):
@@ -202,6 +240,10 @@ class Broker(object):
                             # Escopo do kernel e independente de healthy
                             # (que mede apenas a API DeepFreezer).
                             "os_level": probe_target(key),
+                            # Espaco do volume e independente da API: um
+                            # disco cheio nao aparece como erro do
+                            # DeepFreezer ate a proxima escrita falhar.
+                            "overlay_space": overlay_space_state(key),
                         }
                         # Snapshot atual apenas da API. Erro de lock ou
                         # manifesto nao e' silenciosamente healthy.
