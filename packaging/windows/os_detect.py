@@ -9,38 +9,17 @@ Uso:
     python os_detect.py            # imprime um JSON com o resultado
     from os_detect import detect_strategy
 
-Estrategias possiveis (campo "strategy" do resultado):
-  "uwf"        -- Unified Write Filter (Windows 10/11 Enterprise,
-                  Education ou IoT Enterprise). Nativo da Microsoft,
-                  zero driver proprio; orquestrado via uwfmgr.exe.
-  "ewf_fbwf"   -- Enhanced/File-Based Write Filter, os equivalentes do
-                  UWF no Windows 7 Embedded Standard / POSReady.
-                  Nativo, zero driver proprio; orquestrado via
-                  ewfmgr.exe / fbwfmgr.exe.
-  "vhdx_diff"  -- Nenhum write filter nativo disponivel nos
-                  Windows 10/11 Home/Pro (ou edicao nao
-                  reconhecida). Unico caminho pra proteger a maquina
-                  inteira nesse caso: disco diferencial VHDX no boot
-                  -- exige reprovisionar a maquina, nao e' so instalar
-                  um servico em cima do Windows ja instalado.
-  "unsupported" -- versao do Windows fora do escopo suportado (mais
-                  antiga que o Windows 7, Windows 8/8.1 sem suporte,
-                  Windows 7 comum sem filtro Embedded), ou informacao insuficiente
-                  pra decidir com seguranca.
+Estrategias candidatas: uwf, ewf_fbwf e vhdx_diff (experimental).
+A classificacao nao instala, consulta ou ativa filtros e nao prova rollback.
+Edicao/build desconhecidos ou invalidados retornam unsupported.
 
-Import seguro em qualquer SO: soh a leitura real (get_os_info) toca o
-registro do Windows via winreg; classify() e' pura (recebe build +
-edition ja lidos) e roda/testa em qualquer plataforma.
+Campos: capability_state (potential/unsupported/unknown),
+availability_state (unverified/unsupported/unknown) e protection_verified
+(sempre False neste detector). Disponibilidade efetiva exige verificacao
+separada, autorizada e somente leitura. classify() e' pura.
 
-**Cobertura de EditionID nao e' garantida.** As listas abaixo cobrem
-os valores documentados pela Microsoft (UWF) e os mais comuns de
-imagens Windows 7 Embedded Standard/POSReady, mas variam por OEM e
-versao de imagem. Qualquer EditionID nao reconhecido cai no fallback
-conservador (VHDX experimental para Windows 10/11, unsupported no Win7) -- este modulo nunca assume que um write filter
-nativo existe sem casar com uma lista explicita. Isso NAO foi testado
-contra Windows real (ambiente de desenvolvimento e' Linux); antes de
-confiar em producao, rode `python os_detect.py` numa maquina Windows
-de cada versao/edicao alvo e confira o resultado.
+A leitura de registro ainda exige validacao em Windows real. Consulte a
+matriz em docs/OS_LEVEL_VALIDATION.md.
 """
 import json
 import sys
@@ -69,95 +48,122 @@ _WIN7_NATIVE_EDITIONS = {
     "PosReady", "POSReady",
 }
 
-# Build number -> versao, pros casos que nao caem limpo num intervalo
-# (Windows 7 SP1 e Windows 8/8.1 estao todos abaixo de 10240).
-_KNOWN_BUILDS = {
-    7600: "7",      # Windows 7 RTM
-    7601: "7",      # Windows 7 SP1
-    9200: "8",      # Windows 8 -- fora do escopo suportado aqui
-    9600: "8.1",    # Windows 8.1 -- fora do escopo suportado aqui
+# Edicoes cliente conhecidas sem UWF: somente candidatura experimental.
+_MODERN_HOME_PRO_EDITIONS = {
+    "Core", "CoreN", "CoreSingleLanguage", "CoreCountrySpecific",
+    "Professional", "ProfessionalN", "ProfessionalEducation",
+    "ProfessionalEducationN", "ProfessionalWorkstation", "ProfessionalWorkstationN",
 }
+_WIN7_STANDARD_EDITIONS = {
+    "Starter", "StarterN", "HomeBasic", "HomeBasicN", "HomePremium", "HomePremiumN",
+    "Professional", "ProfessionalN", "Enterprise", "EnterpriseN", "Ultimate", "UltimateN",
+}
+
+# Builds publicos conhecidos: nao assumir que um build futuro ou Server
+# seja cliente Windows 10/11. Fonte: Microsoft Windows release information.
+_WINDOWS_10_BUILDS = {
+    10240, 10586, 14393, 15063, 16299, 17134, 17763, 18362, 18363,
+    19041, 19042, 19043, 19044, 19045,
+}
+_WINDOWS_11_BUILDS = {22000, 22621, 22631, 26100, 26200, 26300, 28000}
+_KNOWN_BUILDS = {2600: "pre-7", 6000: "pre-7", 6001: "pre-7", 6002: "pre-7",
+                 7600: "7", 7601: "7", 9200: "8", 9600: "8.1"}
+
+
+def _registry_build(value):
+    """Accept integer build or decimal ASCII registry string, never coercion."""
+    if type(value) is int:
+        return value
+    if (isinstance(value, str) and value.isascii() and value.isdecimal()
+            and len(value) <= 10):
+        return int(value)
+    return 0
 
 
 def get_os_info():
-    """Le major build + EditionID reais da maquina via winreg. So'
-    funciona no Windows; levanta RuntimeError fora dele (uso real e'
-    sempre Windows -- deepfreezer_service.py so chama isso depois de
-    _HAVE_PYWIN32 confirmar que estamos no Windows)."""
+    """Le somente metadados do registro. Abertura indisponivel gera erro."""
     if winreg is None:
         raise RuntimeError("get_os_info() so funciona no Windows (winreg indisponivel)")
     key = winreg.OpenKey(
         winreg.HKEY_LOCAL_MACHINE,
         r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
     try:
-        try:
-            edition = winreg.QueryValueEx(key, "EditionID")[0]
-        except OSError:
-            edition = ""
-        try:
-            build = int(winreg.QueryValueEx(key, "CurrentBuildNumber")[0])
-        except OSError:
-            build = 0
-        try:
-            product_name = winreg.QueryValueEx(key, "ProductName")[0]
-        except OSError:
-            product_name = ""
+        def read(name, default):
+            try:
+                return winreg.QueryValueEx(key, name)[0]
+            except OSError:
+                return default
+        edition = read("EditionID", "")
+        build = _registry_build(read("CurrentBuildNumber", 0))
+        product_name = read("ProductName", "")
     finally:
         winreg.CloseKey(key)
-    return {"edition": edition, "build": build, "product_name": product_name}
+    return {"edition": edition if isinstance(edition, str) else "",
+            "build": build,
+            "product_name": product_name if isinstance(product_name, str) else ""}
 
 
 def _windows_version_from_build(build):
+    if type(build) is not int or build <= 0:
+        return "desconhecida"
     if build in _KNOWN_BUILDS:
         return _KNOWN_BUILDS[build]
-    if build >= 22000:
-        return "11"
-    if 10240 <= build < 22000:
+    if build in _WINDOWS_10_BUILDS:
         return "10"
-    if 0 < build < 7600:
-        return "pre-7"
+    if build in _WINDOWS_11_BUILDS:
+        return "11"
     return "desconhecida"
 
 
+def _result(version, edition, strategy, capability_state, reason):
+    return {"windows_version": version,
+            "edition": edition if isinstance(edition, str) else "",
+            "strategy": strategy,
+            "reason": reason,
+            "capability_state": capability_state,
+            "availability_state": "unverified" if capability_state == "potential" else capability_state,
+            "protection_verified": False}
+
+
 def classify(build, edition):
-    """Pura -- so' recebe build number + EditionID ja lidos, sem tocar
-    em registro/WMI. Testavel em qualquer plataforma."""
+    """Classifica candidatura, nunca disponibilidade real ou protecao ativa."""
     version = _windows_version_from_build(build)
-
-    if version in ("pre-7", "desconhecida"):
-        return {"windows_version": version, "edition": edition,
-                "strategy": "unsupported",
-                "reason": "build number nao mapeado ou anterior ao Windows 7"}
-
-    if version in ("8", "8.1"):
-        return {"windows_version": version, "edition": edition,
-                "strategy": "unsupported",
-                "reason": "Windows 8/8.1 fora do escopo suportado (so' 7/10/11)"}
+    if version == "desconhecida":
+        return _result(version, edition, "unsupported", "unknown",
+                       "build desconhecido, ausente ou invalido; nenhuma estrategia indicada")
+    if version in ("pre-7", "8", "8.1") or build == 7600:
+        return _result(version, edition, "unsupported", "unsupported",
+                       "versao fora do escopo Windows 7 SP1/10/11")
+    if not isinstance(edition, str) or not edition:
+        return _result(version, edition, "unsupported", "unknown",
+                       "EditionID ausente ou invalido; nenhuma estrategia indicada")
 
     if version in ("10", "11"):
         if edition in _WIN10_11_NATIVE_EDITIONS:
-            return {"windows_version": version, "edition": edition,
-                    "strategy": "uwf",
-                    "reason": "edicao com Unified Write Filter nativo"}
-        return {"windows_version": version, "edition": edition,
-                "strategy": "vhdx_diff",
-                "reason": "edicao Home/Pro (ou nao reconhecida) sem write filter nativo"}
-
-    # version == "7"
-    if edition in _WIN7_NATIVE_EDITIONS:
-        return {"windows_version": "7", "edition": edition,
-                "strategy": "ewf_fbwf",
-                "reason": "edicao Embedded Standard/POSReady com EWF/FBWF nativo"}
-    # Win7 nao suporta native boot VHDX; native boot VHD (.vhd)
-    # tinha restricoes de edicao e requer outro procedimento.
-    # O script vhdx_diff_setup.ps1 NAO implementa esse caminho.
-    return {"windows_version": "7", "edition": edition,
-            "strategy": "unsupported",
-            "reason": "Windows 7 comum: sem EWF/FBWF e sem suporte ao provisionador VHDX atual"}
+            return _result(version, edition, "uwf", "potential",
+                           "edicao candidata a UWF; recurso e protecao nao verificados")
+        if edition in _MODERN_HOME_PRO_EDITIONS:
+            return _result(version, edition, "vhdx_diff", "potential",
+                           "edicao cliente candidata apenas a VHDX experimental; disponibilidade nao verificada")
+    elif build == 7601:
+        if edition in _WIN7_NATIVE_EDITIONS:
+            return _result(version, edition, "ewf_fbwf", "potential",
+                           "Windows 7 SP1 Embedded candidato a EWF/FBWF; disponibilidade nao verificada")
+        if edition in _WIN7_STANDARD_EDITIONS:
+            return _result(version, edition, "unsupported", "unsupported",
+                           "Windows 7 comum: sem EWF/FBWF e sem suporte ao provisionador VHDX atual")
+    return _result(version, edition, "unsupported", "unknown",
+                   "EditionID nao reconhecido; nenhuma estrategia indicada")
 
 
 def detect_strategy():
-    info = get_os_info()
+    try:
+        info = get_os_info()
+    except (OSError, RuntimeError):
+        result = classify(0, "")
+        result["reason"] = "metadados do registro indisponiveis; nenhuma estrategia indicada"
+        result.update(product_name="", build=0)
+        return result
     result = classify(info["build"], info["edition"])
     result["product_name"] = info["product_name"]
     result["build"] = info["build"]
@@ -165,10 +171,5 @@ def detect_strategy():
 
 
 if __name__ == "__main__":
-    try:
-        result = detect_strategy()
-    except RuntimeError as e:
-        result = {"windows_version": "n/a", "strategy": "unsupported",
-                  "reason": str(e)}
-    print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(json.dumps(detect_strategy(), ensure_ascii=False, indent=2))
     sys.exit(0)

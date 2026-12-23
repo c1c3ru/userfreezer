@@ -13,10 +13,23 @@ ciclo de enforcement por alvo concluiu com sucesso.
 | Plataforma | Estratégia | Situação |
 | --- | --- | --- |
 | Windows 11/10 Enterprise, Education, IoT Enterprise quando presente | UWF | Ferramenta de configuração presente no repositório; depende de edição/feature e reboot; não validada no SO real |
-| Windows 7 Embedded com EWF/FBWF instalado | EWF/FBWF | Avaliar somente em imagem Embedded licenciada; nunca presumir suporte no Windows 7 comum |
-| Windows 7 Professional/Home | VHD/VHDX diferenciado conforme capacidades do boot e versão | Experimental, **não usar o script de particionamento em produção**; provisionamento/boot/recovery ainda sem validação |
-| Windows 10/11 Home/Pro | Disco diferencial e BCD | Experimental e de alto risco; reset demanda ambiente externo |
+| Windows 7 SP1 Embedded com EWF/FBWF instalado | EWF/FBWF | Avaliar somente em imagem Embedded licenciada; nunca presumir suporte no Windows 7 comum |
+| Windows 7 SP1 Professional/Home, Windows 7 RTM, Windows 8/8.1 | `unsupported` | Nenhuma indicação automática OS-level; não usar provisionador VHDX |
+| Windows 10/11 Home/Pro reconhecidos | VHDX (candidatura experimental) | Não validado; nenhum provisionamento automático |
+| Builds/edições desconhecidos ou metadados ausentes/inválidos | `unsupported` | Estado `unknown`; nenhuma estratégia indicada |
 | Linux | OverlayFS via initramfs | Arquitetura proposta; não implementada pelo daemon application-level |
+
+### Estados de detecção (#152)
+
+O detector lê somente metadados de versão/edição do registro. `strategy`
+indica uma candidatura (`uwf`, `ewf_fbwf`, `vhdx_diff`) ou `unsupported`.
+
+- `capability_state`: `potential`, `unsupported` ou `unknown` (dados insuficientes).
+- `availability_state`: `unverified` para candidaturas; `unsupported` ou `unknown` nos outros casos. Disponibilidade real exige inspeção separada, autorizada e somente leitura.
+- `protection_verified`: sempre `false` neste detector. Somente evidência externa revisada pode comprovar proteção e rollback.
+
+A lista de builds é explícita: distribuições futuras ou não reconhecidas não
+são classificadas automaticamente. Fontes de identificação: [Windows 10](https://learn.microsoft.com/windows/release-health/release-information), [Windows 11](https://learn.microsoft.com/windows/release-health/windows11-release-information). Identificar a versão não significa que o fabricante ainda a suporte.
 
 **Nunca instalar em disco real sem snapshot/backup externo e teste de recuperação.**
 
