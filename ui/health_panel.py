@@ -20,7 +20,7 @@ if ROOT_DIR not in sys.path:
 from admin_client import request  # noqa: E402
 from ui.admin_elevation import run_admin_action  # noqa: E402
 from ui.diagnostic_export import export_sanitized_diagnostic  # noqa: E402
-from ui.protection_setup import show_protection_scope  # noqa: E402
+from ui.protection_setup import local_capability, show_protection_scope  # noqa: E402
 
 
 class AdminPanel(object):
@@ -39,6 +39,11 @@ class AdminPanel(object):
                   font=("TkDefaultFont", 15, "bold")).pack(anchor="w")
         self.status = ttk.Label(header, text="Conectando ao servico...")
         self.status.pack(anchor="w", pady=4)
+        # Capacidade declarada do SO (#154): leitura somente local/pura,
+        # nunca ativa nem consulta filtro real. Ausencia/erro nunca vira
+        # "suportado" — so' texto de indisponibilidade.
+        self.capability_label = ttk.Label(header, text=self._capability_text())
+        self.capability_label.pack(anchor="w", pady=2)
         ttk.Label(header, text="ATENCAO: este app NAO reverte arquivos criados no Explorer ou na Area de Trabalho. API healthy nao significa disco protegido; kernel nao certificado.",
                   wraplength=1120).pack(anchor="w")
 
@@ -82,6 +87,21 @@ class AdminPanel(object):
             raise PermissionError(err.get("message", "Operacao recusada pelo servico"))
         return response["result"]
 
+    def _capability_text(self):
+        # local_capability() ja' e' puro/so'-leitura (ui.protection_setup);
+        # qualquer excecao aqui vira indisponibilidade, nunca um valor
+        # inventado de suporte.
+        try:
+            info = local_capability()
+        except (OSError, RuntimeError, ValueError) as exc:
+            return "SO: capacidade indisponivel (%s)" % exc
+        return ("SO: %s %s | capacidade declarada: %s "
+                "(estado=%s/%s, NAO verificado em VM)" %
+                (info.get("edition", "?"), info.get("version", "?"),
+                 info.get("strategy", "unknown"),
+                 info.get("capability_state", "unknown"),
+                 info.get("availability_state", "unknown")))
+
     def refresh(self):
         selected = self.selected_target() or self.preselect
         try:
@@ -111,14 +131,24 @@ class AdminPanel(object):
             os_strategy = os_level.get("strategy", "unknown")
             error = (entry.get("runtime_error") or entry.get("error", "") or
                      os_level.get("error", ""))
+            space = entry.get("overlay_space") or {}
+            space_state = space.get("state", "unavailable")
+            space_text = (
+                "espaco %s%% livre" % space["free_percent"]
+                if space_state != "unavailable" and
+                isinstance(space.get("free_percent"), int)
+                else "espaco indisponivel")
+            if space_state in ("degraded", "critical"):
+                space_text = "!! %s (%s) !!" % (space_text, space_state)
             self.table.insert("", "end", iid=iid, values=(
                 target, "%s / %s" % (entry.get("state", "error"), now_state),
                 "%s (%s, %s)" % (os_state, os_strategy, os_scope),
                 "%s / %s" % (entry.get("baseline_paths", 0), pending),
-                "%s (%s bytes%s)" % (
+                "%s (%s bytes%s) | %s" % (
                     entry.get("overlay", ""),
                     entry.get("overlay_bytes", "?"),
-                    "+" if entry.get("overlay_size_partial") else ""), error))
+                    "+" if entry.get("overlay_size_partial") else "",
+                    space_text), error))
             if target == selected:
                 self.table.selection_set(iid)
                 self.table.focus(iid)
