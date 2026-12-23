@@ -31,3 +31,25 @@ real — instala, inicia, confirma o congelamento e desinstala. O `.exe` de
 Windows 7/8 é compilado e conferido no CI, mas **nunca foi executado numa
 máquina Windows 7 de verdade**; se ele não iniciar, o suspeito é o
 bootloader do PyInstaller, não o Python.
+
+### Windows 7/8 de 32 bits (x86) — ainda não publicado em Releases (#155)
+
+`deepfreezer_service_windows-7-8.exe` acima é compilado num runner
+`windows-latest`, que é x64: num Windows 7/8 **de 32 bits** de verdade
+(comum em hardware dessa geração), esse `.exe` simplesmente não executa
+— o sistema operacional recusa carregar um binário de 64 bits, não é um
+bug corrigível em tempo de execução. Existe agora um job de CI separado
+(`build-exe-win7-x86`) que compila uma versão x86 com as mesmas
+dependências fixadas (`pywin32==306`, `pyinstaller==5.13.2`, que
+publicam wheel `win32` para Python 3.8) e confere no próprio runner que
+o binário gerado é mesmo PE32, não PE32+.
+
+Esse artefato **não está anexado a nenhuma release publicada** ainda:
+só existe como artifact de uma execução do workflow `build-packages`
+(baixável por 90 dias na aba Actions do commit correspondente). Juntar
+isso à publicação oficial em `release_acceptance_gate.py`/`release_metadata.py`
+e ao job `release` fica para depois, porque aquele caminho só é
+exercitado de verdade numa tag publicada — não há como validar essa
+integração por aqui. Também não há deteção automática de arquitetura em
+`install_service_exe.ps1` ainda: quem tiver certeza de estar num Windows
+de 32 bits precisa baixar e renomear manualmente por enquanto.
