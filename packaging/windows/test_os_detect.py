@@ -90,9 +90,9 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(r["strategy"], "unsupported")
 
     # -- edicao desconhecida nunca assume write filter nativo -------
-    def test_edicao_win10_desconhecida_cai_no_vhdx_nao_uwf(self):
+    def test_edicao_win10_desconhecida_falha_fechado(self):
         r = classify(19045, "AlgumaEdicaoNovaQueNaoEstaNaLista")
-        self.assertEqual(r["strategy"], "vhdx_diff")
+        self.assertEqual(r["strategy"], "unsupported")
 
     def test_edicao_win7_desconhecida_falha_fechado(self):
         r = classify(7601, "AlgumaEdicaoNovaQueNaoEstaNaLista")

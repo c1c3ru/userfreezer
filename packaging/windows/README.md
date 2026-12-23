@@ -186,12 +186,12 @@ instalada, porque nem toda edição tem um write filter nativo:
 |---|---|---|---|
 | Windows 11 | Enterprise, Education, IoT Enterprise | `uwf` (Unified Write Filter, via `uwfmgr.exe`) | `vhdx_diff` |
 | Windows 10 | Enterprise, Education, IoT Enterprise | `uwf` | `vhdx_diff` |
-| Windows 7 | Embedded Standard, POSReady | `ewf_fbwf` (Enhanced/File-Based Write Filter) | `vhdx_diff` |
+| Windows 7 SP1 | Embedded Standard, POSReady (quando presentes) | `ewf_fbwf` (candidato) | `unsupported` |
 
-`vhdx_diff` (disco diferencial VHDX no boot) é o único caminho pra
-Home/Pro em qualquer versão — funciona em qualquer edição, mas exige
-reprovisionar a máquina nesse esquema de boot, bem mais pesado que
-instalar um serviço.
+`vhdx_diff` é somente uma candidatura experimental para edições cliente
+Home/Pro explicitamente reconhecidas do Windows 10/11; não há indicação
+para Windows 7 comum, edições desconhecidas ou builds desconhecidos.
+Nenhuma estratégia é considerada disponível ou efetiva por essa classificação.
 
 `packaging/windows/os_detect.py` identifica automaticamente a versão +
 edição da máquina e devolve qual estratégia usar:
@@ -205,16 +205,25 @@ python os_detect.py
   "windows_version": "11",
   "edition": "Enterprise",
   "strategy": "uwf",
-  "reason": "edicao com Unified Write Filter nativo",
+  "reason": "edicao candidata a UWF; recurso e protecao nao verificados",
+  "capability_state": "potential",
+  "availability_state": "unverified",
+  "protection_verified": false,
   "product_name": "Windows 11 Enterprise",
   "build": 22631
 }
 ```
 
-Windows 8/8.1 caem em `"strategy": "unsupported"` (fora do escopo
-atual — só 7/10/11). Qualquer `EditionID` não reconhecido pelo
-detector cai no fallback seguro `vhdx_diff`, nunca assume um write
-filter nativo sem confirmar contra uma lista explícita.
+Windows 7 RTM, 8/8.1 e Windows 7 SP1 comum retornam `unsupported`.
+Builds ou `EditionID` ausentes, inválidos ou não reconhecidos também
+retornam `unsupported`, com estado `unknown` e diagnóstico. Não há
+recomendação genérica de VHDX para metadados desconhecidos. A lista
+explícita de builds cliente deriva das tabelas oficiais de
+[Windows 10](https://learn.microsoft.com/windows/release-health/release-information) e
+[Windows 11](https://learn.microsoft.com/windows/release-health/windows11-release-information).
+Identificação de build não comprova suporte vigente do fabricante, instalação
+do recurso, proteção ativa ou compatibilidade do executável. Veja a matriz em
+`docs/OS_LEVEL_VALIDATION.md`.
 
 A orquestração de cada estratégia mora em `packaging/windows/os_level/`
 (baixe `deepfreezer-windows-os-level.zip` da página de Releases, ou
@@ -232,7 +241,7 @@ clone o repositório):
 
 **Status — o que foi verificado:**
 
-- A lógica pura de `os_detect.py` (`classify()`) tem 16 testes que
+- A lógica de `os_detect.py` e seus contratos de classificação têm 23 testes que
   rodam em qualquer SO, todos passando.
 - Os quatro scripts em `os_level/` têm sintaxe validada pelo parser
   real do PowerShell (`[System.Management.Automation.Language.Parser]::ParseFile`,

@@ -36,15 +36,17 @@ def capability_info(build, edition):
         detail = ("Windows Embedded pode oferecer EWF/FBWF. Verifique "
                   "componentes nativos, volume e reboot em VM; nada sera ativado.")
     elif value == "vhdx_diff":
-        detail = ("Edicao sem UWF nativo detectado. VHDX/boot diferencial e "
+        detail = ("Edicao candidata a VHDX/boot diferencial; disponibilidade nao verificada. O recurso e "
                   "experimental e NAO e provisionado por esta interface.")
     else:
-        detail = ("Sem protecao completa suportada automaticamente nesta "
-                  "edicao; Windows 7 comum nao oferece UWF/EWF/FBWF nativos.")
+        detail = ("Sem protecao completa suportada automaticamente: "
+                  + strategy["reason"])
     return {
         "version": strategy["windows_version"],
-        "edition": edition,
+        "edition": strategy["edition"],
         "strategy": value,
+        "capability_state": strategy["capability_state"],
+        "availability_state": strategy["availability_state"],
         "os_filter_verified": False,
         "reboot_verified": False,
         "external_write_rollback_available": False,
@@ -56,6 +58,7 @@ def local_capability():
     if os.name != "nt":
         return {
             "version": "n/a", "edition": "n/a", "strategy": "unsupported",
+            "capability_state": "unknown", "availability_state": "unknown",
             "os_filter_verified": False, "reboot_verified": False,
             "external_write_rollback_available": False,
             "description": "Configuracao do filtro Windows exige Windows.",
@@ -67,6 +70,7 @@ def local_capability():
         return {
             "version": "unknown", "edition": "unknown",
             "strategy": "unsupported", "os_filter_verified": False,
+            "capability_state": "unknown", "availability_state": "unknown",
             "reboot_verified": False, "external_write_rollback_available": False,
             "description": "Edicao do Windows nao verificavel: %s" % exc,
         }

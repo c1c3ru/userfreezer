@@ -314,7 +314,7 @@ check até alguém rodar numa máquina de verdade.
 | Congelamento no boot | Não verificado | O CI inicia o serviço com `Start-Service`; nunca reinicia a máquina. |
 | `install_service_pywin32.ps1` | Não verificado | Nenhuma execução real. A lógica de congelamento que ele compartilha com o Linux foi exercitada em Linux, sem `icacls`, e falhou de forma controlada como esperado. |
 | `install_service_nssm.ps1` | Não verificado | Nenhuma execução real; o sandbox de desenvolvimento é Linux, sem NSSM. |
-| `classify()` do `os_detect.py` | Testado | 16 testes que rodam em qualquer SO, dentro da suíte do `run_tests.py`. |
+| `classify()` do `os_detect.py` | Testado | 23 testes de classificação e contratos que rodam em qualquer SO, dentro da suíte do `run_tests.py`. |
 | `get_os_info()` do `os_detect.py` | Não verificado | Lê o registro do Windows. Falta conferir se os `EditionID` reais batem, principalmente nas edições Embedded e POSReady do Windows 7, que variam por OEM. |
 | `select_strategy.ps1` | Lógica testada | Leitura do JSON e roteamento por estratégia exercitados de ponta a ponta, chamando `os_detect.py` de verdade. |
 | `uwf_setup.ps1` e `ewf_fbwf_setup.ps1` | Só sintaxe e documentação | Sintaxe validada pelo parser do PowerShell; comandos conferidos contra a documentação da Microsoft. Nunca protegeram nada de verdade. |
@@ -325,9 +325,10 @@ A proteção a nível de SO é uma decisão à parte, para quando o escopo
 *application-level* não basta. `python os_detect.py` na máquina alvo diz
 qual estratégia cabe: `uwf` nas edições Enterprise, Education e IoT
 Enterprise do Windows 10 e 11; `ewf_fbwf` no Windows 7 Embedded Standard
-e POSReady; `vhdx_diff` em Home e Pro de qualquer versão, e em qualquer
-edição que o detector não reconheça. Windows 8 e 8.1 caem em
-`unsupported`. O detalhamento está em `packaging/windows/README.md`.
+e POSReady somente no Windows 7 SP1; `vhdx_diff` é candidato experimental
+apenas para Home/Pro reconhecidos de Windows 10/11. Windows 7 comum,
+Windows 8/8.1 ou dados desconhecidos retornam `unsupported`.
+A classificação não verifica recurso instalado nem proteção ativa. O detalhamento está em `packaging/windows/README.md`.
 
 Sem Windows por perto dá para revisar o código dos scripts, rodar a
 suíte com `python run_tests.py` e validar a sintaxe do PowerShell. Tudo
