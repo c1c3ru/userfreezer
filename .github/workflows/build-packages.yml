@@ -305,6 +305,45 @@ jobs:
           name: deepfreezer-exe-win7-x86
           path: dist/deepfreezer_service_windows-7-8-x86.exe
 
+  # #156: bundles CI-only, sem alterar a lista de anexos de release.
+  package-windows-offline:
+    runs-on: ubuntu-latest
+    needs: [build-exe, build-exe-win7, build-exe-win7-x86]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-exe
+          path: offline-input/deepfreezer-exe
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-exe-win7
+          path: offline-input/deepfreezer-exe-win7
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-exe-win7-x86
+          path: offline-input/deepfreezer-exe-win7-x86
+      - name: Assemble architecture-specific offline bundles
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 packaging/windows/build_offline_bundle.py \
+            --artifacts-dir offline-input \
+            --output-dir dist/windows-offline \
+            --version "$(tr -d '[:space:]' < VERSION)" \
+            --commit "$GITHUB_SHA"
+          cd dist/windows-offline
+          sha256sum -c SHA256SUMS
+          for zipfile in *.zip; do unzip -t "$zipfile"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: userfreezer-windows-offline-ci
+          path: dist/windows-offline/
+          if-no-files-found: error
+
   # Scripts de instalacao do servico (app-level), pra quem baixa so' o
   # .exe da pagina de Releases sem clonar o repositorio.
   package-service-scripts:
