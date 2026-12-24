@@ -53,3 +53,16 @@ exercitado de verdade numa tag publicada — não há como validar essa
 integração por aqui. Também não há deteção automática de arquitetura em
 `install_service_exe.ps1` ainda: quem tiver certeza de estar num Windows
 de 32 bits precisa baixar e renomear manualmente por enquanto.
+
+### Pacotes offline unificados de laboratório (#156)
+
+O job `package-windows-offline` do workflow `build-packages` reúne os
+executáveis existentes e os scripts de instalação/diagnóstico em três ZIPs
+independentes: Windows 10/11 x64, Windows 7/8 x64 e Windows 7/8 x86. O
+artefato `userfreezer-windows-offline-ci` inclui `SHA256SUMS` e cada ZIP inclui
+`MANIFEST.json` com versão, commit, inventário e hashes. Leia
+[README-OFFLINE.md](windows/README-OFFLINE.md). Esta primeira etapa não
+publica anexos de release, não altera o instalador nem automatiza a seleção
+por SO/arquitetura. Os pacotes são experimentais: instalação, upgrades,
+recuperação e interface em Windows legado exigem VM real. Nenhum script de
+proteção de volumes é incluído.
