@@ -44,6 +44,43 @@ O check `test-integrity` compara a base comum e o HEAD do PR, incluindo modifica
 
 O CI aceita ambos os trailers; a escolha coerente com o escopo é verificada pelo revisor. O CI checa presença do trailer; não certifica a qualidade do motivo nem identidade do aprovador. A revisão independente deve validar o conteúdo, incluindo mudanças nos próprios controles e no runner. Executar manualmente após commit também é possível: `python .agent/hooks/governed_agent.py integrity <base> HEAD`. A workflow `governed-agent` complementa, **não substitui**, os workflows `tests` e `build-packages`. Smoke de kernel, GUI e evidências Windows continuam conforme as regras existentes.
 
+### Verificação local antes do push
+
+Na raiz de cada clone, com Bash ou Git Bash e Python 3.8 ou superior, execute uma vez:
+
+```bash
+git fetch origin main
+bash .agent/hooks/install-pre-push.sh
+```
+
+O instalador cria apenas o hook local `pre-push`. Se houver um hook anterior ou
+`core.hooksPath` configurado, ele para sem substituir a configuração. Nesse caso,
+integre `bash .agent/hooks/run-governed-agent.sh pre-push "$1"` ao hook existente,
+preservando a entrada padrão completa para cada verificação e propagando falhas.
+
+O hook valida cada branch enviada pelo SHA informado pelo Git, mesmo que outra
+branch esteja aberta. Compara com a cópia local de `<remoto>/main` para cobrir
+todo o PR. Atualize a referência com `git fetch origin main` antes do envio e
+use um remoto nomeado. Se a base faltar, o envio fica bloqueado. Para atualizações
+da própria `main`, usa o SHA anterior informado pelo servidor. Tags e exclusões
+de branches ficam fora da verificação. O CI continua validando a base real do PR.
+
+Para evitar o erro do PR #162, deixe uma linha em branco após o corpo da mensagem.
+Escreva a justificativa específica em uma linha (mínimo de 10 caracteres) e agrupe
+todos os trailers no bloco final, sem linhas vazias entre eles. Exemplo:
+
+```text
+Ajustar a verificação dos builds Windows
+
+Test-Change: O novo build x86 também inclui o painel administrativo.
+Co-Authored-By: Nome <nome@example.org>
+```
+
+Para conferir o último commit, rode `git log -1 --format=%B | git interpret-trailers --parse`.
+Se o Git omitir a justificativa, corrija a mensagem com `git commit --amend` antes
+do primeiro envio ou use um novo commit de justificativa se já publicou a branch.
+Valide novamente com `python .agent/hooks/governed_agent.py integrity origin/main HEAD`.
+
 ## Limites e governança administrativa
 
 - Hooks reduzem erros acidentais, não são uma fronteira de segurança: alterações por shell, ferramentas sem integração, mudanças na configuração ou o histórico exigem revisão e CI. O gate não comprova que nenhum teste foi enfraquecido.

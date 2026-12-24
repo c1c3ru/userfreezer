@@ -6,6 +6,7 @@ from fnmatch import fnmatchcase
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -108,9 +109,9 @@ def commit_id(root, ref):
     return git(root, 'rev-parse', '--verify', '--end-of-options', ref + '^{commit}').strip()
 
 
-def integrity(root, args):
-    base = commit_id(root, args.base)
-    head = commit_id(root, args.head)
+def integrity(root, base, head):
+    base = commit_id(root, base)
+    head = commit_id(root, head)
     ancestor = git(root, 'merge-base', base, head).strip()
     changed = git(root, 'diff', '--name-only', '--no-renames', '--diff-filter=MDT',
                   '-z', ancestor, head, '--').split('\x00')
@@ -120,13 +121,50 @@ def integrity(root, args):
         return 0
     message = git(root, 'log', '-1', '--format=%B', head)
     trailers = git(root, 'interpret-trailers', '--parse', input_text=message)
+    short_reason = False
     for line in trailers.splitlines():
         key, _, reason = line.partition(':')
-        if key.lower() in ('test-change', 'test-only') and valid_reason(reason):
+        if key.lower() not in ('test-change', 'test-only'):
+            continue
+        if valid_reason(reason):
             print('Integridade: justificativa registrada; revisao humana obrigatoria.')
             return 0
+        short_reason = True
+    # Raw text is for diagnostics only. Only Git's parsed trailers can pass.
+    if short_reason:
+        detail = 'justificativa curta demais (minimo 10 caracteres)'
+    elif re.search(r'^\s*Test-(?:Change|Only)\b', message, re.I | re.M):
+        detail = ('trailer mal formatado: use Test-Change: ou Test-Only: com a '
+                  'justificativa em uma linha no bloco final do ultimo commit, '
+                  'sem linha vazia entre trailers (inclusive Co-Authored-By:)')
+    else:
+        detail = 'inclua trailer Test-Change: ou Test-Only: no ultimo commit'
     raise GateError('testes existentes modificados/removidos: ' + ', '.join(guarded) +
-                    '; inclua trailer Test-Change: ou Test-Only: no ultimo commit')
+                    '; ' + detail)
+
+
+def pre_push(root, remote):
+    for line in sys.stdin:
+        fields = line.split()
+        if len(fields) != 4:
+            raise GateError('registro pre-push invalido')
+        _, head, target, previous = fields
+        if (len(head) not in (40, 64) or len(previous) != len(head)
+                or not re.fullmatch('[0-9a-f]+', head + previous)):
+            raise GateError('registro pre-push invalido: SHA incorreto')
+        if not target.startswith('refs/heads/') or not head.strip('0'):
+            continue  # Tags and deletions have no proposed branch tip.
+        # Check the full PR diff, even on subsequent pushes to a topic branch.
+        if target == 'refs/heads/main' and previous.strip('0'):
+            base = previous
+        else:
+            try:
+                base = commit_id(root, 'refs/remotes/' + remote + '/main')
+            except GateError as exc:
+                raise GateError('base main indisponivel; execute git fetch '
+                                '<remoto> main antes do push') from exc
+        integrity(root, base, head)
+    return 0
 
 
 def detect(root):
@@ -175,6 +213,8 @@ def main(argv=None):
     check = sub.add_parser('integrity')
     check.add_argument('base')
     check.add_argument('head')
+    push = sub.add_parser('pre-push')
+    push.add_argument('remote')
     sub.add_parser('detect')
     verify_parser = sub.add_parser('verify')
     verify_parser.add_argument('--timeout-seconds', type=int, default=280,
@@ -187,7 +227,9 @@ def main(argv=None):
         if args.command == 'pre-edit':
             return pre_edit(root, args)
         if args.command == 'integrity':
-            return integrity(root, args)
+            return integrity(root, args.base, args.head)
+        if args.command == 'pre-push':
+            return pre_push(root, args.remote)
         if args.command == 'detect':
             return detect(root)
         if not 1 <= args.timeout_seconds <= 280:
