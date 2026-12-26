@@ -4,6 +4,13 @@ As versões anteriores à v0.1.6 não têm notas escritas; o que entrou nelas
 está nos commits e nos pacotes da página de
 [Releases](https://github.com/c1c3ru/userfreezer/releases).
 
+## Não lançado
+
+- **Windows:** o duplo clique no `.exe` agora instala e inicia o serviço,
+  pedindo autorização de administrador, em vez de só abrir o painel.
+  Uma instalação já existente mantém a configuração e o `.exe`. As pastas
+  continuam precisando ser listadas no `config.json`.
+
 ## v0.2.0-rc.1
 
 **Pré-lançamento de testes humanos da v0.2.0. NÃO é release estável nem

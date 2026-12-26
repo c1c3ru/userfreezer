@@ -13,6 +13,9 @@ Servico Windows do DeepFreezer -- dois modos de uso:
      nssm install DeepFreezer python.exe "deepfreezer_service.py --foreground"
    (ver install_service_nssm.ps1)
 
+No .exe empacotado, o duplo clique instala e inicia o servico sozinho,
+pedindo elevacao pelo UAC (ver service_setup.py), e abre o painel.
+
 Em ambos os modos, no start: para cada alvo do config descarta o
 overlay da sessao anterior (thaw sem commit) e recongela; em seguida
 restringe a ACL do overlay a Administradores/SYSTEM via icacls.
@@ -337,6 +340,12 @@ def _dispatch_or_explain():
         # A 1063 from the SCM dispatcher is definitive: this invocation
         # is NOT from the Windows service controller. The GUI will attempt
         # to open even when SESSIONNAME is absent from the environment.
+        if getattr(sys, "frozen", False):
+            # So' o .exe se instala: a partir do codigo-fonte,
+            # sys.executable seria o python.exe.
+            import service_setup
+            service_setup.ensure_running(
+                sys.executable, CONFIG_PATH, _msgbox, log)
         try:
             return _launch_admin_panel()
         except Exception as gui_error:
@@ -361,6 +370,12 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--admin-cli":
         from admin_client import main as client_main
         return client_main(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == "--setup-service":
+        # Processo elevado que o duplo clique abre pelo UAC.
+        import service_setup
+        return service_setup.setup(
+            sys.executable, CONFIG_PATH,
+            DeepFreezerService._svc_description_, _setup_logging())
     if not _HAVE_PYWIN32:
         if "--foreground" not in sys.argv:
             sys.stderr.write(

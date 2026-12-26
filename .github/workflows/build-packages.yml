@@ -505,6 +505,45 @@ jobs:
           & "test\install_service_exe.ps1" -Uninstall
           Write-Host "uninstall OK -- servico DeepFreezer nao existe mais"
 
+      # O runner ja' e' administrador: o UAC em si nao aparece aqui.
+      - name: Double-click the exe installs and starts the service
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $nome = "deepfreezer_service_windows-10-11"
+          $exe = (Resolve-Path "test\$nome.exe").Path
+          # O processo do servico removido acima pode ainda estar saindo.
+          Get-Process deepfreezer_service -ErrorAction SilentlyContinue |
+              Wait-Process -Timeout 30
+          Remove-Item "C:\ProgramData\DeepFreezer\config.json"
+
+          Start-Process -FilePath $exe
+          try {
+              $limite = (Get-Date).AddSeconds(90)
+              do {
+                  Start-Sleep -Milliseconds 500
+                  $svc = Get-Service DeepFreezer -ErrorAction SilentlyContinue
+              } until (($svc -and $svc.Status -eq "Running") -or (Get-Date) -gt $limite)
+              if (-not $svc -or $svc.Status -ne "Running") { throw "duplo clique nao deixou o servico Running" }
+              if ($svc.StartType -ne "Automatic") { throw "StartType inesperado: $($svc.StartType)" }
+              $reg = Get-CimInstance Win32_Service -Filter "Name='DeepFreezer'"
+              Write-Host "PathName=$($reg.PathName) StartName=$($reg.StartName)"
+              if ($reg.PathName -ne '"C:\Program Files\DeepFreezer\deepfreezer_service.exe"') { throw "PathName inesperado" }
+              if ($reg.StartName -ne "LocalSystem") { throw "conta inesperada: $($reg.StartName)" }
+              if (-not (Test-Path "C:\ProgramData\DeepFreezer\config.json")) { throw "config.json nao foi criado" }
+
+              # Servico parado: a mesma rota so' inicia de novo.
+              Stop-Service DeepFreezer
+              $p = Start-Process -FilePath $exe -ArgumentList "--setup-service" -Wait -PassThru
+              if ($p.ExitCode -ne 0) { throw "--setup-service retornou $($p.ExitCode)" }
+              if ((Get-Service DeepFreezer).Status -ne "Running") { throw "servico parado nao foi reiniciado" }
+          } finally {
+              Get-Content "C:\ProgramData\DeepFreezer\deepfreezer.log" -Tail 40 -ErrorAction SilentlyContinue
+              # Fecha a mensagem/painel que ficaram abertos na sessao.
+              Get-Process $nome -ErrorAction SilentlyContinue | Stop-Process -Force
+          }
+          & "test\install_service_exe.ps1" -Uninstall
+
   package-os-level:
     runs-on: ubuntu-latest
     steps:

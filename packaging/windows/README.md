@@ -1,12 +1,15 @@
 # DeepFreezer no Windows
 
-**Duplo clique no `.exe` não faz nada útil por si só.** Ele só protege
-alguma coisa depois de instalado
-e iniciado como serviço do Windows — é o serviço, rodando no boot, que
-descarta as mudanças da sessão anterior e recongela. Rodá-lo com duplo
-clique direto agora mostra uma caixa de mensagem explicando isso (em
-vez de simplesmente não fazer nada, como acontecia antes); ele ainda
-não faz o enforcement nesse caso. Siga um dos caminhos abaixo.
+**Duplo clique no `.exe` instala e inicia o serviço.** Ele pede
+autorização de administrador (UAC), copia a si mesmo para
+`C:\Program Files\DeepFreezer`, registra o serviço com início automático,
+inicia e abre o painel. Com o serviço já rodando, só abre o painel; com
+ele parado, pede autorização e inicia, sem trocar o `.exe` instalado (para
+atualizar a versão, use `uninstall.bat` antes).
+
+É o serviço, rodando no boot, que descarta as mudanças da sessão anterior
+e recongela — e só das pastas listadas em `config.json`, que nasce vazio
+numa instalação nova. Preencha `targets` e reinicie o serviço.
 
 Quem só quer o passo a passo — baixar, instalar, configurar, iniciar,
 testar e desinstalar, numa página só — pode ir direto ao
@@ -72,7 +75,10 @@ podem ter deixado de suportar Windows 7), não mais o Python.
 ## Instalando o serviço a partir do `.exe` baixado (sem Python)
 
 Jeito mais simples: baixe o `.exe` da sua versão do Windows (ver a
-tabela acima), `install.bat` e `install_service_exe.ps1` da página de
+tabela acima) e dê **duplo clique nele**. A partir daí falta só preencher
+o `config.json` e reiniciar o serviço.
+
+Pelos scripts, que instalam sem iniciar: baixe o `.exe`, `install.bat` e `install_service_exe.ps1` da página de
 Releases (os scripts estão todos juntos no zip
 `deepfreezer-windows-service-scripts.zip`), coloque tudo **na
 mesma pasta** e dê **duplo clique em `install.bat`**. Ele pede
