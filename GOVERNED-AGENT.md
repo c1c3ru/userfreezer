@@ -8,7 +8,7 @@ Adaptação do padrão do mantenedor para a issue #151. Escopo: qualidade do des
 2. TDD: novos testes são bem-vindos. Demonstre falha inicial e sucesso posterior sem enfraquecer os testes existentes.
 3. Antes de editar/remover um teste que já consta em HEAD (inclusive C, PowerShell, shell, smoke e o runner), use o gate local. O motivo explícito deve ter pelo menos 10 caracteres, ser aprovado e persistir no histórico revisável; o override local **não é** aprovação automática.
 4. Execute a suíte canônica inteira e compilação antes de declarar conclusão. Registre comando, resultado, testes não executados e limitações. A suíte vazia é rejeitada pelo `run_tests.py`; runner ausente, erro de compilação ou saída não zero bloqueiam o gate.
-5. Abra PR, solicite revisão independente e aguarde aprovação humana. Nenhum merge ou publicação automática.
+5. Abra PR, solicite revisão independente e aguarde aprovação humana. Nenhum merge automático. A publicação só sai depois do merge humano de um PR que muda o `VERSION`: esse merge é a autorização da release.
 
 ## Uso local (Bash ou Git Bash)
 

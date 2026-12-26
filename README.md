@@ -33,8 +33,10 @@ do administrador.
 ## Pacotes prontos (.deb / .exe / ferramental Windows)
 
 O workflow `.github/workflows/build-packages.yml` builda os pacotes a
-cada execução e, numa tag `vX.Y.Z`, publica todos em
-[Releases](https://github.com/c1c3ru/userfreezer/releases):
+cada execução. Quando um merge na `main` muda o `VERSION` para uma versão
+que ainda não tem tag, ele cria a tag e publica todos em
+[Releases](https://github.com/c1c3ru/userfreezer/releases), sem passo
+manual (criar a tag `vX.Y.Z` à mão também funciona):
 
 - **Linux — `deepfreezer_<versão>_all.deb`**: instala o core +
   daemon em `/opt/deepfreezer`, o `config.json` em `/etc/deepfreezer`
@@ -129,7 +131,8 @@ O workflow `.github/workflows/tests.yml` roda essa mesma suíte (mais um
 `compileall` de todos os `.py`) a cada push na `main` e em todo pull
 request pra `main`, em Linux e Windows, com Python 3.8 (piso, o do alvo
 Windows 7) e 3.12. É só verificação: quem publica pacote continua sendo
-o `build-packages.yml`, nas tags `vX.Y.Z`.
+o `build-packages.yml`, quando o `VERSION` muda na `main` ou numa tag
+`vX.Y.Z`.
 
 ## Core: uso via CLI
 

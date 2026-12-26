@@ -563,11 +563,30 @@ jobs:
           name: deepfreezer-windows-os-level
           path: dist/deepfreezer-windows-os-level.zip
 
-  release:
+  # Um merge que muda o VERSION publica sozinho; se a tag da versao ja'
+  # existe, o run termina verde sem republicar. Roda depois dos builds para
+  # enxergar uma tag criada a mao enquanto eles rodavam.
+  release-plan:
     needs: [unit-tests, build-deb, build-exe, build-exe-win7, package-service-scripts, package-os-level, test-windows-service]
-    # Publishing is an explicit tag action; merges run tests/builds but must
-    # never re-publish an already released RC tag or consume release minutes.
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether this push publishes a release
+        id: plan
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/release_plan.py --ref "$GITHUB_REF" \
+            --version "$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+  # A tag criada aqui pelo GITHUB_TOKEN nao dispara outro run, entao a
+  # publicacao acontece neste mesmo.
+  release:
+    needs: [release-plan, unit-tests, build-deb, build-exe, build-exe-win7, package-service-scripts, package-os-level, test-windows-service]
+    if: needs.release-plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -645,7 +664,7 @@ jobs:
           sys.stdout.write(m.group(1).strip() if m else "")
           PY
           if [ ! -s release_notes.md ]; then
-            echo "::error::Release sem notas especificas para ${GITHUB_REF_NAME}"
+            echo "::error::Release sem notas especificas para ${RELEASE_TAG}"
             exit 1
           fi
           # A tabela de "qual arquivo baixar" e' a mesma em toda release,
