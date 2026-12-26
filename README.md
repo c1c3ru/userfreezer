@@ -224,7 +224,9 @@ depois de cada `freeze` do daemon. Detalhes em
 Jeito simples: baixe o `.exe` da sua versão do Windows
 (`deepfreezer_service_windows-10-11.exe` ou
 `deepfreezer_service_windows-7-8.exe` — ver a tabela na seção de
-pacotes acima) e `deepfreezer-windows-service-scripts.zip`, extraia
+pacotes acima) e dê duplo clique nele: pede elevação, instala o serviço,
+inicia e abre o painel. Para instalar sem iniciar, ou desinstalar, baixe
+também `deepfreezer-windows-service-scripts.zip`, extraia
 tudo numa mesma pasta e dê duplo clique em `install.bat` (pede elevação
 sozinho, sem precisar de PowerShell manual). Ver `packaging/windows/README.md`
 pro passo a passo completo, os caminhos manuais

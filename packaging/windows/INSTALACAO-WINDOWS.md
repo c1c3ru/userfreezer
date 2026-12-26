@@ -5,11 +5,11 @@ configurar, iniciar, testar e desinstalar o serviço — e o que dá para
 conferir sem uma máquina Windows e o que só uma máquina de verdade
 responde. Escrito contra a v0.1.7.
 
-O caminho recomendado é baixar o `.exe` da sua versão do Windows e o
-`deepfreezer-windows-service-scripts.zip`, colocar tudo na mesma pasta
-e dar duplo clique em `install.bat`. É o único caminho que o CI
-instala, inicia, confirma e desinstala de verdade num runner Windows a
-cada build.
+O caminho mais curto é baixar o `.exe` da sua versão do Windows e dar
+duplo clique nele: ele pede autorização de administrador, instala o
+serviço, inicia e abre o painel. Quem quiser revisar o `config.json`
+antes do primeiro start pode usar o `install.bat`, descrito abaixo. O CI
+instala e desinstala pelos dois caminhos num runner Windows a cada build.
 
 Documentos relacionados: `packaging/windows/README.md` (referência
 completa, incluindo a proteção a nível de SO), `packaging/DOWNLOADS.md`
@@ -53,6 +53,21 @@ confiança:
 
 Em qualquer um dos três o serviço se chama `DeepFreezer`, roda como
 `LocalSystem` e fica em modo de início automático.
+
+## Instalar com duplo clique no `.exe`
+
+1. Dê duplo clique no `.exe` da sua versão do Windows e responda **Sim**
+   ao pedido de autorização.
+2. Uma mensagem confirma que o serviço está em execução. Se algo falhar,
+   ela mostra o erro do Windows; o detalhe fica em
+   `C:\ProgramData\DeepFreezer\deepfreezer.log`.
+3. Preencha o `config.json` (próxima seção) e rode
+   `Restart-Service DeepFreezer` num PowerShell elevado. Numa instalação
+   nova a lista de pastas está vazia e nada é congelado até isso.
+
+Se o serviço já existir, o duplo clique apenas o inicia quando estiver
+parado e abre o painel: a configuração e o `.exe` instalado não mudam.
+Para atualizar a versão, desinstale antes.
 
 ## Instalar pelo `install.bat`
 
@@ -310,7 +325,8 @@ check até alguém rodar numa máquina de verdade.
 | Start do serviço depois da correção do 7009 | Verde num Windows real | Job `test-windows-service` num Windows Server 2022: a linha de log nova aparece cerca de 0,5 s depois do `Start-Service`. Não reproduz a falha original, porque lá `SESSIONNAME` não existe no ambiente de sistema. |
 | O mesmo start no Windows 10 do usuário | A verificar | É a pendência aberta do `STATUS_SERVICO.md`. |
 | `.exe` de Windows 7/8 | Só o build | Compila com Python 3.8. Ninguém confirmou que ele inicia num Windows 7 real. |
-| Prompt de UAC do `install.bat` | Não verificado | O runner do CI já roda elevado, então o ramo que pede elevação nunca é exercitado. |
+| Duplo clique no `.exe` de 10/11 | Testado de verdade, menos o UAC | O mesmo job abre o `.exe` sem argumentos e confirma o serviço `Running`, com início automático. |
+| Prompt de UAC do duplo clique e do `install.bat` | Não verificado | O runner do CI já roda elevado, então o ramo que pede elevação nunca é exercitado. |
 | Congelamento no boot | Não verificado | O CI inicia o serviço com `Start-Service`; nunca reinicia a máquina. |
 | `install_service_pywin32.ps1` | Não verificado | Nenhuma execução real. A lógica de congelamento que ele compartilha com o Linux foi exercitada em Linux, sem `icacls`, e falhou de forma controlada como esperado. |
 | `install_service_nssm.ps1` | Não verificado | Nenhuma execução real; o sandbox de desenvolvimento é Linux, sem NSSM. |

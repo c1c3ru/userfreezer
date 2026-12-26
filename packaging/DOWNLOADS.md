@@ -8,7 +8,12 @@
 | Windows 7 | `deepfreezer_service_windows-7-8.exe` |
 | Linux (Debian/Ubuntu) | `deepfreezer_<versão>_all.deb` |
 
-Nos dois casos de Windows, baixe também
+Nos dois casos de Windows, dê duplo clique no `.exe`: ele pede
+autorização de administrador, instala o serviço e o inicia. Depois,
+escolha as pastas em `C:\ProgramData\DeepFreezer\config.json` e reinicie
+o serviço.
+
+Para instalar sem iniciar, ou para desinstalar, baixe também
 `deepfreezer-windows-service-scripts.zip`, extraia na **mesma pasta** do
 `.exe` e dê duplo clique em `install.bat`. Não é preciso renomear nada: o
 instalador reconhece os dois nomes e, se os dois estiverem na pasta,
