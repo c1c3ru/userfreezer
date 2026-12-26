@@ -595,9 +595,28 @@ jobs:
           echo "prerelease=$(python3 packaging/release_channel.py --version "$version" --field prerelease)" >> "$GITHUB_OUTPUT"
           echo "title=$(python3 packaging/release_channel.py --version "$version" --field title)" >> "$GITHUB_OUTPUT"
 
+      # Um por um: sem nome, viriam tambem os pacotes de laboratorio
+      # (x86 e offline), que release_metadata.py recusa.
       - uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: deepfreezer-deb
+          path: artifacts/deepfreezer-deb
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-exe
+          path: artifacts/deepfreezer-exe
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-exe-win7
+          path: artifacts/deepfreezer-exe-win7
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-windows-service-scripts
+          path: artifacts/deepfreezer-windows-service-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepfreezer-windows-os-level
+          path: artifacts/deepfreezer-windows-os-level
 
       - name: Verificar lista de artefatos, gerar SHA256SUMS e SPDX
         shell: bash

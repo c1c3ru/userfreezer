@@ -4,12 +4,49 @@ As versões anteriores à v0.1.6 não têm notas escritas; o que entrou nelas
 está nos commits e nos pacotes da página de
 [Releases](https://github.com/c1c3ru/userfreezer/releases).
 
-## Não lançado
+## v0.2.0-rc.2
 
-- **Windows:** o duplo clique no `.exe` agora instala e inicia o serviço,
-  pedindo autorização de administrador, em vez de só abrir o painel.
-  Uma instalação já existente mantém a configuração e o `.exe`. As pastas
-  continuam precisando ser listadas no `config.json`.
+**Pré-lançamento para testes humanos. NÃO é release estável nem
+certificação de proteção de disco.** O serviço continua sem reverter
+arquivos criados pelo Explorer ou na Área de Trabalho, como observado no
+teste da rc.1. A v0.2.0 estável permanece bloqueada até haver evidências
+reais das issues #63, #49, #54 e #56.
+
+### Instalação no Windows com duplo clique
+
+- O duplo clique no `.exe` agora instala e inicia o serviço, pedindo
+  autorização de administrador, em vez de só abrir o painel (PR #166).
+- Se o serviço já existe e está parado, o duplo clique o inicia; se já
+  está rodando, só abre o painel. Se a autorização for recusada ou algo
+  falhar, uma mensagem mostra o motivo.
+- Numa instalação nova, a lista de pastas começa vazia: preencha
+  `targets` em `C:\ProgramData\DeepFreezer\config.json` e reinicie o
+  serviço.
+- **Quem já tem uma versão instalada precisa desinstalar antes**, com o
+  `uninstall.bat`. O duplo clique não troca o `.exe` já instalado. O
+  `config.json` é mantido.
+
+### Painel e diagnóstico
+
+- O painel avisa que não protege gravações do Explorer e mostra a edição
+  do Windows com a capacidade declarada, sem afirmar que há proteção
+  ativa (PRs #144 e #161).
+- Novo diálogo "Escolher modo de proteção", que grava apenas uma proposta
+  inativa. O agendamento do UWF é experimental, só para VM de
+  laboratório, e vem desabilitado (PR #144).
+- O painel sinaliza pouco espaço livre no volume do overlay (PR #161).
+- Edições e builds desconhecidos do Windows deixam de receber
+  recomendação de proteção (PR #159).
+- Novo `diagnose_protection.ps1`, somente leitura, no pacote de scripts
+  (PR #144).
+
+### O que ainda precisa de teste em máquina real
+
+- A tela de autorização do Windows no duplo clique: o CI instala e inicia
+  o serviço num Windows real, mas já roda como administrador.
+- O `.exe` de Windows 7/8, que nunca foi executado nesses sistemas.
+- `thaw(commit=True)` com operações pendentes no Windows continua
+  bloqueado por segurança.
 
 ## v0.2.0-rc.1
 

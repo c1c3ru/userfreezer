@@ -1,6 +1,6 @@
 # Roteiro de validação manual do Win7 e de proteção OS-level
 
-**Atualização para testes v0.2.0:** usar a prévia `v0.2.0-rc.1` (quando
+**Atualização para testes v0.2.0:** usar a prévia `v0.2.0-rc.2` (quando
 publicada e com hashes conferidos) conforme [roteiro humano da RC](V020_HUMAN_TEST_PLAN.md).
 A referência anterior v0.1.13 abaixo é histórica; **não** atribuir à RC
 resultados de um binário v0.1.13. A comprovação do Win7 real permanece pendente.

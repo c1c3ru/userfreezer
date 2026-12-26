@@ -26,9 +26,9 @@ gate = load(os.path.join("packaging", "release_acceptance_gate.py"), "release_ac
 class ReleaseCandidateTests(unittest.TestCase):
     def test_current_version_and_tag(self):
         with open(os.path.join(ROOT, "VERSION"), encoding="ascii") as stream:
-            self.assertEqual(stream.read().strip(), "0.2.0~rc1")
-        data = channel.get_channel("0.2.0~rc1")
-        self.assertEqual(data["tag"], "v0.2.0-rc.1")
+            self.assertEqual(stream.read().strip(), "0.2.0~rc2")
+        data = channel.get_channel("0.2.0~rc2")
+        self.assertEqual(data["tag"], "v0.2.0-rc.2")
         self.assertEqual(data["prerelease"], "true")
 
     def test_stable_versions_are_not_prereleases(self):
@@ -78,7 +78,7 @@ class ReleaseCandidateTests(unittest.TestCase):
 
     def test_rc_changelog_exists(self):
         with open(os.path.join(ROOT, "CHANGELOG.md"), encoding="utf-8") as stream:
-            self.assertIn("## v0.2.0-rc.1\n", stream.read())
+            self.assertIn("## v0.2.0-rc.2\n", stream.read())
 
 
 if __name__ == "__main__":
