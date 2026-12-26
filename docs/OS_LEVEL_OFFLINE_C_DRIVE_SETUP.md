@@ -3,6 +3,9 @@
 ESTADO: experimento de VM. Nao certificados Windows 7/10/11 reais.
 A instalacao do servico por si so nao intercepta o Windows Explorer.
 
+Roteiro completo no VirtualBox, da ISO ao resultado:
+[UWF_VIRTUALBOX_PASSO_A_PASSO.md](UWF_VIRTUALBOX_PASSO_A_PASSO.md).
+
 ## Integracao da GUI com o broker administrativo (experimental)
 
 O painel agora oferece **Consultar UWF** (somente leitura) e

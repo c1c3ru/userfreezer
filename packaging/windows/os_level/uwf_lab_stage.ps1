@@ -38,6 +38,7 @@ try {
     if ($null -ne $reg) { $reg.Close() }
 }
 $allowed = @("Enterprise","EnterpriseN","EnterpriseS","EnterpriseSN",
+             "EnterpriseEval","EnterpriseSEval",
              "Education","EducationN","IoTEnterprise","IoTEnterpriseS",
              "IoTEnterpriseK","IoTEnterpriseSK")
 if ($allowed -notcontains $edition) {

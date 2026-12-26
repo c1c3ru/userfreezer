@@ -36,6 +36,7 @@ except ImportError:
 # Enterprise) -- https://learn.microsoft.com/windows/configuration/unified-write-filter/
 _WIN10_11_NATIVE_EDITIONS = {
     "Enterprise", "EnterpriseN", "EnterpriseS", "EnterpriseSN",
+    "EnterpriseEval", "EnterpriseSEval",  # avaliacao de 90 dias (Evaluation Center)
     "Education", "EducationN",
     "IoTEnterprise", "IoTEnterpriseS", "IoTEnterpriseK", "IoTEnterpriseSK",
 }
