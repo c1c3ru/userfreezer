@@ -36,7 +36,7 @@ perfil ou pasta, mas a selecao NAO ativa protecao real do Windows.
 Consulte [estado real e escolha de modo](../../docs/WINDOWS_PROTECTION_SCOPE_GUI.md)
 e execute `diagnose_protection.ps1` no PowerShell para identificar o modo.
 
- v0.2.0-rc.1 para avaliação humana:** antes de usar os pacotes
+ v0.2.0-rc.2 para avaliação humana:** antes de usar os pacotes
 consultar [roteiro de VM da RC](../../docs/V020_HUMAN_TEST_PLAN.md),
 confirmar SHA256SUMS e montar snapshot. O Windows 7 SP1 real continua sem
 certificação; o `thaw --commit` Windows segue bloqueado por segurança.

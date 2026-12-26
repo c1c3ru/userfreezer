@@ -1,7 +1,7 @@
 # v0.2.0 — gate de aceite com evidências de VM
 
-**Estado atual:**A prévia de teste humano `v0.2.0-rc.1` é publicada como **prerelease**
-com versão Debian `0.2.0~rc1`, sem liberar os requisitos da v0.2.0 estável.
+**Estado atual:**A prévia de teste humano `v0.2.0-rc.2` é publicada como **prerelease**
+com versão Debian `0.2.0~rc2`, sem liberar os requisitos da v0.2.0 estável.
 Consulte [roteiro de teste da RC](V020_HUMAN_TEST_PLAN.md); os registros
 `verified` só devem ser alterados após as provas reais das VMs.
 

@@ -1,4 +1,4 @@
-# UserFreezer v0.2.0-rc.1 — roteiro de teste humano
+# UserFreezer v0.2.0-rc.2 — roteiro de teste humano
 **Resultado humano observado:** arquivo criado no Desktop pela API do
 Explorer permanece apos o reboot, logo a protecao de disco nao esta
 ativa na RC1. A escolha de pasta/usuario pela GUI, mesmo quando
@@ -16,13 +16,13 @@ servico como prova de congelamento do Windows. Consultar
 ## Baixar os artefatos da prévia
 
 - Página de pré-lançamento (após sucesso do job GitHub Actions):
-  https://github.com/c1c3ru/userfreezer/releases/tag/v0.2.0-rc.1
+  https://github.com/c1c3ru/userfreezer/releases/tag/v0.2.0-rc.2
 - Arquivos esperados na mesma release:
   - `deepfreezer_service_windows-7-8.exe` (build Python 3.8: teste em Windows 7 SP1/8/8.1)
   - `deepfreezer_service_windows-10-11.exe` (Windows 10/11)
   - `deepfreezer-windows-service-scripts.zip` (install.bat, uninstall.bat e scripts)
   - `deepfreezer-windows-os-level.zip` (ferramentas/inspeções de VM, NÃO para instalação em disco real)
-  - `deepfreezer_0.2.0~rc1_all.deb` (Linux; pacote candidato anterior a 0.2.0 estável)
+  - `deepfreezer_0.2.0~rc2_all.deb` (Linux; pacote candidato anterior a 0.2.0 estável)
   - `SHA256SUMS` e `release.spdx.json`
 
 Se a página de prévia não existir ou algum arquivo estiver ausente, NÃO
@@ -57,8 +57,11 @@ no relatório da VM (omita dados pessoais e tokens).
    persistente e, quando aplicável, KB2533623.
 2. Baixar `deepfreezer_service_windows-7-8.exe` e descompactar o zip
    de scripts de serviço na mesma pasta. Confirmar hashes antes de executar.
-3. Instalar somente como administrador no laboratório, com o script
-   `install.bat` ou `install_service_exe.ps1`; verificar SCM, ACL,
+3. Numa conta comum, dar duplo clique no `.exe` e registrar se a tela de
+   autorização (UAC) aparece e se o serviço fica em execução; recusar a
+   autorização uma vez e conferir que nada é instalado. Se houver versão
+   anterior, rodar `uninstall.bat` antes. Alternativa: `install.bat` ou
+   `install_service_exe.ps1` como administrador. Verificar SCM, ACL,
    logs, estado IPC e configuração de dois alvos descartáveis.
 4. Para o painel Tk e a bandeja, usar Python 3.8/Tkinter/pywin32 com
    dependências apropriadas ao Win7 e seguir
@@ -90,7 +93,7 @@ e recuperação independente. Não configurar BCD/discos físicos em produção.
 
 No Linux, instalar o .deb apenas em VM descartável:
 
-    sudo dpkg -i 'deepfreezer_0.2.0~rc1_all.deb'
+    sudo dpkg -i 'deepfreezer_0.2.0~rc2_all.deb'
 
 O serviço application-level não habilita o OverlayFS automaticamente.
 Para teste do kernel por diretório, seguir

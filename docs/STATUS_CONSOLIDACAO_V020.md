@@ -10,8 +10,8 @@ que altere os critérios de aceite, junto com o comentário na issue.
 
 **Versão pública de validação confirmada:**
 
-**Prévia v0.2.0-rc.1 em preparação para testes humanos:** o pacote Debian
-utiliza `0.2.0~rc1` e o GitHub publica `v0.2.0-rc.1` como prerelease
+**Prévia v0.2.0-rc.2 em preparação para testes humanos:** o pacote Debian
+utiliza `0.2.0~rc2` e o GitHub publica `v0.2.0-rc.2` como prerelease
 após CI e empacotamento. A versão estável v0.2.0 permanece BLOQUEADA
 pelos aceites #63/#49/#54/#56. Roteiro: [teste humano da RC](V020_HUMAN_TEST_PLAN.md).
 A versão v0.1.13 permanece a última release estável de referência até
