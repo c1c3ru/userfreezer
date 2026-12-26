@@ -20,6 +20,7 @@ import os_detect  # noqa: E402
 ALLOWED_PERSISTENT = frozenset("%s:" % chr(c) for c in range(68, 91))
 SUPPORTED_EDITION = frozenset((
     "Enterprise", "EnterpriseN", "EnterpriseS", "EnterpriseSN",
+    "EnterpriseEval", "EnterpriseSEval",
     "Education", "EducationN", "IoTEnterprise", "IoTEnterpriseS",
     "IoTEnterpriseK", "IoTEnterpriseSK",
 ))
