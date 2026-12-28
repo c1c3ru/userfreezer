@@ -132,6 +132,29 @@ class EditionBindingTests(unittest.TestCase):
         self.assertRejected(fixture(
             [LINUX], [edition("10", "Education", url("49"))], platform="linux"))
 
+    def test_v020_cannot_drop_its_mandatory_issues(self):
+        # Announcing only Linux would otherwise skip #54, #56 and #63.
+        data = fixture([LINUX], [], platform="linux")
+        data["version"] = "0.2.0"
+        self.assertRejected(data)
+
+    def test_old_schema_without_editions_no_longer_publishes_v020(self):
+        issues = ("63", "49", "54", "56")
+        data = {
+            "schema": 1, "version": "0.2.0",
+            "issues": {issue: {"state": "verified", "evidence": [url(issue)]}
+                       for issue in issues},
+            "review": {"approved": True, "reviewer": "authorized-reviewer",
+                       "approval_url": url("63", 999)},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "v020.json")
+            with open(path, "w", encoding="utf-8") as stream:
+                json.dump(data, stream)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(gate.main(
+                    ["--version", "0.2.0", "--record", path]), 2)
+
     def test_publishing_is_blocked_and_names_the_unproven_edition(self):
         for evidence, code in (([url("54")], 0), ([], 2)):
             data = fixture([UWF], [edition("10", "Education", *evidence)])

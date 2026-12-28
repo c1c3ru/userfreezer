@@ -23,7 +23,14 @@ gate = _load_gate()
 
 def fixture():
     return {
-        "schema": 1, "version": "0.2.0",
+        "schema": 2, "version": "0.2.0", "platform": "windows",
+        "capabilities": ["windows-uwf-ewf-vhdx-protection"],
+        "editions": [{
+            "windows_version": "10", "edition": "Education",
+            "evidence": [
+                "https://github.com/c1c3ru/userfreezer/issues/54#issuecomment-12345"],
+        }],
+        "artifacts": [{"id": "deepfreezer.exe", "sha256": "a" * 64}],
         "issues": {
             issue: {
                 "state": "verified",
@@ -45,8 +52,8 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
         actual = os.path.join(
             os.path.dirname(__file__), "docs", "V020_RELEASE_ACCEPTANCE.json")
         self.assertEqual(
-            gate.validate_v020_acceptance(gate.read_manifest(actual)),
-            ["63", "49", "54", "56", "review"])
+            gate.validate_release_acceptance(gate.read_manifest(actual)),
+            ["49", "54", "56", "63", "edition 10/Education", "review"])
         with redirect_stderr(io.StringIO()) as output:
             self.assertEqual(
                 gate.main(["--version", "0.2.0", "--record", actual]), 2)
@@ -58,7 +65,7 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
                 "--version", "0.1.13", "--record", "/does/not/exist"]), 0)
 
     def test_all_evidence_and_explicit_review_required(self):
-        self.assertEqual(gate.validate_v020_acceptance(fixture()), [])
+        self.assertEqual(gate.validate_release_acceptance(fixture()), [])
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "approved.json")
             with open(path, "w", encoding="utf-8") as stream:
@@ -71,12 +78,12 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
         data = fixture()
         data["issues"]["54"]["evidence"] = data["issues"]["63"]["evidence"]
         with self.assertRaises(ValueError):
-            gate.validate_v020_acceptance(data)
+            gate.validate_release_acceptance(data)
 
     def test_verified_without_external_evidence_blocks(self):
         data = fixture()
         data["issues"]["56"]["evidence"] = []
-        self.assertEqual(gate.validate_v020_acceptance(data), ["56"])
+        self.assertEqual(gate.validate_release_acceptance(data), ["56"])
 
     def test_approval_cannot_be_guessed_or_forged_by_boolean_coercion(self):
         for bad in (1, "true", "false", None):
@@ -84,11 +91,11 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
                 data = fixture()
                 data["review"]["approved"] = bad
                 with self.assertRaises(ValueError):
-                    gate.validate_v020_acceptance(data)
+                    gate.validate_release_acceptance(data)
         data = fixture()
         data["review"]["approved"] = False
         with self.assertRaises(ValueError):
-            gate.validate_v020_acceptance(data)
+            gate.validate_release_acceptance(data)
 
     def test_unknown_issue_or_state_cannot_bypass(self):
         for change in ("unknown-issue", "extra-field", "fake-state", "wrong-schema"):
@@ -103,7 +110,7 @@ class ReleaseEvidenceGateTests(unittest.TestCase):
                 else:
                     data["schema"] = True
                 with self.assertRaises(ValueError):
-                    gate.validate_v020_acceptance(data)
+                    gate.validate_release_acceptance(data)
 
     def test_duplicate_json_keys_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -36,7 +36,8 @@ Referências: `docs/WIN7_NT_COMMIT_CRASH_RECOVERY.md`,
    substituindo a issue e ID pelo comentário real.
 3. Após revisão técnica **humana e independente**, alterar a issue
    correspondente no JSON de `pending` para `verified` e inserir uma
-   lista das URLs dos comentários de evidência dessa mesma issue.
+   lista das URLs dos comentários de evidência dessa mesma issue. Repita
+   em `editions` a URL do teste feito em cada edição.
 4. Após as quatro verificadas, registrar `review.approved=true`,
    `review.reviewer` com um identificador de conta GitHub e
    `review.approval_url` apontando para o comentário de aprovação.
@@ -58,10 +59,10 @@ Verificar o gate localmente:
 Ele deve retornar código 2 com RELEASE BLOCKED até a revisão de todos
 os critérios. A execução para `--version 0.1.13` deve retornar código 0.
 
-## Versões seguintes: manifesto schema 2, com edição do Windows
+## Manifesto schema 2, com edição do Windows
 
-A v0.2.0 usa o schema 1, que não registra edição. As demais versões estáveis
-exigem o schema 2, que lista em `editions` cada edição do Windows anunciada:
+Toda versão estável, inclusive a v0.2.0, usa o schema 2, que lista em
+`editions` cada edição do Windows anunciada. O schema 1 não é mais aceito.
 
 ```json
 "platform": "windows",
@@ -85,6 +86,12 @@ exigem o schema 2, que lista em `editions` cada edição do Windows anunciada:
 - O Windows 7 comum só entra com `windows7-native-volume-filter` (#150); o
   Embedded, só com `windows-uwf-ewf-vhdx-protection`.
 - Em releases Linux, `editions` é uma lista vazia.
+- A v0.2.0 sempre exige #63, #49, #54 e #56, mesmo que anuncie menos.
+- `artifacts` traz o SHA-256 dos binários homologados. O registro atual aponta
+  para os da `v0.2.0-rc.2`; atualize-o se o teste usar outro build.
+
+O registro da v0.2.0 começa só com o Windows 10 Education, ainda sem evidência
+vinculada. Acrescente outras edições quando forem testadas.
 
 O gate confere os vínculos, não o conteúdo: cabe ao revisor humano confirmar
 que o comentário descreve um teste feito naquela edição.
