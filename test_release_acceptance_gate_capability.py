@@ -55,6 +55,14 @@ def fixture(version="0.3.0", capabilities=None, extra_issue_state=None):
         "version": version,
         "platform": "windows",
         "capabilities": capabilities,
+        "editions": [
+            {"windows_version": version_, "edition": edition,
+             "evidence": _evidence(issue)}
+            for capability, version_, edition, issue in (
+                ("windows7-native-volume-filter", "7", "Professional", "150"),
+                ("windows-uwf-ewf-vhdx-protection", "10", "Education", "54"))
+            if capability in capabilities
+        ],
         "issues": issues,
         "review": {
             "approved": True, "reviewer": "authorized-reviewer",

@@ -9,8 +9,14 @@ and protected release permissions. Other versions are unaffected.
 """
 import argparse
 import json
+import os
 import re
 import sys
+
+# Single source of truth for Windows versions/EditionIDs (#152).
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "windows"))
+from os_detect import classify
 
 REQUIRED = ("63", "49", "54", "56")
 MAX_RECORD_BYTES = 32 * 1024
@@ -35,6 +41,14 @@ CAPABILITY_ISSUES = {
     "windows-uwf-ewf-vhdx-protection": ("49", "54", "56", "63"),
     "windows7-native-volume-filter": ("150",),
 }
+_CAPABILITY_PLATFORM = {
+    "linux-overlayfs-protection": "linux",
+    "windows-uwf-ewf-vhdx-protection": "windows",
+    "windows7-native-volume-filter": "windows",
+}
+# One known client build per supported version, only to reuse classify().
+_EDITION_BUILDS = {"7": 7601, "10": 19045, "11": 26100}
+MAX_EDITIONS = 64
 _CAPABILITY_NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*\Z")
 _PLATFORM_NAME = re.compile(r"(windows|linux)\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -114,6 +128,63 @@ def required_issues_for(capabilities):
     return tuple(sorted(required, key=int))
 
 
+def _capability_for_edition(version, edition):
+    """The only capability that can cover this Windows version/EditionID."""
+    if (not isinstance(version, str) or version not in _EDITION_BUILDS or
+            not isinstance(edition, str)):
+        raise ValueError("versao/edicao do Windows invalida")
+    result = classify(_EDITION_BUILDS[version], edition)
+    if result["capability_state"] == "potential":
+        return "windows-uwf-ewf-vhdx-protection"
+    if result["capability_state"] == "unsupported" and version == "7":
+        return "windows7-native-volume-filter"
+    raise ValueError("edicao do Windows desconhecida: %s/%s" % (version, edition))
+
+
+def _unproven_editions(record):
+    """Check announced Windows editions; return those without evidence (#153).
+
+    Each edition links comments already recorded in the issues of the
+    capability that covers it, so proof from one edition is never silently
+    extended to another. Linux-only releases declare an empty list.
+    """
+    editions = record["editions"]
+    if not isinstance(editions, list) or len(editions) > MAX_EDITIONS:
+        raise ValueError("lista de edicoes do Windows invalida")
+    seen, covered, unproven = set(), set(), []
+    for entry in editions:
+        if not isinstance(entry, dict) or set(entry) != {
+                "windows_version", "edition", "evidence"}:
+            raise ValueError("entrada de edicao invalida")
+        version, edition = entry["windows_version"], entry["edition"]
+        capability = _capability_for_edition(version, edition)
+        label = "%s/%s" % (version, edition)
+        if capability not in record["capabilities"]:
+            raise ValueError(
+                "edicao %s fora das capacidades anunciadas" % label)
+        if label in seen:
+            raise ValueError("edicao %s duplicada" % label)
+        seen.add(label)
+        covered.add(capability)
+        evidence = entry["evidence"]
+        if (not isinstance(evidence, list) or
+                not all(isinstance(v, str) for v in evidence) or
+                len(evidence) != len(set(evidence))):
+            raise ValueError("lista de evidencias invalida na edicao %s" % label)
+        recorded = [url for issue in CAPABILITY_ISSUES[capability]
+                    for url in record["issues"][issue]["evidence"]]
+        if not all(url in recorded for url in evidence):
+            raise ValueError(
+                "evidencia da edicao %s nao registrada nas issues exigidas" % label)
+        if not evidence:
+            unproven.append("edition " + label)
+    for capability in record["capabilities"]:
+        if (_CAPABILITY_PLATFORM[capability] == "windows" and
+                capability not in covered):
+            raise ValueError("capacidade %s sem edicao do Windows" % capability)
+    return unproven
+
+
 def validate_release_acceptance(record):
     """Fail-closed, capability-scoped acceptance gate (schema 2, #153).
 
@@ -122,11 +193,12 @@ def validate_release_acceptance(record):
     external evidence are derived from the `capabilities` the manifest
     itself announces. A release that does not claim a capability is never
     gated on that capability's issue (e.g. #150 only blocks a release
-    that actually declares "windows7-native-volume-filter").
+    that actually declares "windows7-native-volume-filter"). Every Windows
+    edition announced must also link evidence collected on that edition.
     """
     if not isinstance(record, dict) or set(record) != {
-            "schema", "version", "platform", "capabilities", "issues",
-            "review", "artifacts"}:
+            "schema", "version", "platform", "capabilities", "editions",
+            "issues", "review", "artifacts"}:
         raise ValueError("manifesto de aceite v2 invalido")
     if type(record["schema"]) is not int or record["schema"] != 2:
         raise ValueError("schema de aceite divergente")
@@ -141,6 +213,9 @@ def validate_release_acceptance(record):
                 _CAPABILITY_NAME.fullmatch(capability) is None):
             raise ValueError("formato de capacidade invalido")
     required = required_issues_for(record["capabilities"])
+    if any(_CAPABILITY_PLATFORM[capability] != platform_name
+           for capability in record["capabilities"]):
+        raise ValueError("capacidade nao corresponde a plataforma anunciada")
     issues = record["issues"]
     if not isinstance(issues, dict) or set(issues) != set(required):
         raise ValueError(
@@ -162,6 +237,7 @@ def validate_release_acceptance(record):
                 "URLs de evidencias nao correspondem a issue #%s" % issue)
         if state != "verified" or not evidence:
             blocked.append(issue)
+    blocked.extend(_unproven_editions(record))
     review = record["review"]
     if not isinstance(review, dict) or set(review) != {
             "approved", "reviewer", "approval_url"}:

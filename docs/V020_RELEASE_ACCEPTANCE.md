@@ -58,6 +58,37 @@ Verificar o gate localmente:
 Ele deve retornar código 2 com RELEASE BLOCKED até a revisão de todos
 os critérios. A execução para `--version 0.1.13` deve retornar código 0.
 
+## Versões seguintes: manifesto schema 2, com edição do Windows
+
+A v0.2.0 usa o schema 1, que não registra edição. As demais versões estáveis
+exigem o schema 2, que lista em `editions` cada edição do Windows anunciada:
+
+```json
+"platform": "windows",
+"capabilities": ["windows-uwf-ewf-vhdx-protection"],
+"editions": [
+  {
+    "windows_version": "10",
+    "edition": "Education",
+    "evidence": ["https://github.com/c1c3ru/userfreezer/issues/54#issuecomment-12345"]
+  }
+]
+```
+
+- `windows_version` é `7` (SP1), `10` ou `11`; `edition` é o `EditionID` do
+  registro, reconhecido por `packaging/windows/os_detect.py`.
+- `evidence` só aceita comentários já listados em `issues`, nas issues da
+  capacidade que cobre aquela edição. A prova de uma edição não vale para
+  outra: lista vazia bloqueia a release e a mensagem cita a edição.
+- Toda capacidade Windows precisa de ao menos uma edição. Edição
+  desconhecida, repetida ou fora da capacidade anunciada é recusada.
+- O Windows 7 comum só entra com `windows7-native-volume-filter` (#150); o
+  Embedded, só com `windows-uwf-ewf-vhdx-protection`.
+- Em releases Linux, `editions` é uma lista vazia.
+
+O gate confere os vínculos, não o conteúdo: cabe ao revisor humano confirmar
+que o comentário descreve um teste feito naquela edição.
+
 A execução de VM não está disponível no runner GitHub moderno nem nesta
 sessão. **Não** fechar issues nem definir `verified` a partir somente de
 CI Python Windows 3.8, mocks ou documentação.
