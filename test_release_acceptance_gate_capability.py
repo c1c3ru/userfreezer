@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Generalized capability-scoped release gate (#153).
 
-The original `validate_v020_acceptance` hardcodes REQUIRED = (#63, #49,
-#54, #56) and only ever applies to the literal version string "0.2.0".
+The original validator hardcoded REQUIRED = (#63, #49,
+#54, #56) and only ever applied to the literal version string "0.2.0".
 That means any *other* published version silently bypasses the gate
 entirely (`main()` prints "not applicable" and returns 0) regardless of
 what the release actually claims to support, and it has no way to ever
@@ -55,6 +55,14 @@ def fixture(version="0.3.0", capabilities=None, extra_issue_state=None):
         "version": version,
         "platform": "windows",
         "capabilities": capabilities,
+        "editions": [
+            {"windows_version": version_, "edition": edition,
+             "evidence": _evidence(issue)}
+            for capability, version_, edition, issue in (
+                ("windows7-native-volume-filter", "7", "Professional", "150"),
+                ("windows-uwf-ewf-vhdx-protection", "10", "Education", "54"))
+            if capability in capabilities
+        ],
         "issues": issues,
         "review": {
             "approved": True, "reviewer": "authorized-reviewer",
@@ -161,7 +169,7 @@ class MainDispatchGeneralizationTests(unittest.TestCase):
     release (0.1.13) and non-certifying ~rcN previews keep that pass-through.
     """
 
-    def test_schema1_manifest_still_gates_v020_exactly_as_before(self):
+    def test_repository_manifest_still_gates_v020(self):
         actual = os.path.join(
             os.path.dirname(__file__), "docs", "V020_RELEASE_ACCEPTANCE.json")
         with redirect_stderr(io.StringIO()) as output:
@@ -210,7 +218,7 @@ class MainDispatchGeneralizationTests(unittest.TestCase):
                     "--version", "0.4.0", "--record", path]), 2)
             self.assertIn("RELEASE BLOCKED", output.getvalue())
 
-    def test_schema1_manifest_rejected_for_a_version_other_than_0_2_0(self):
+    def test_v020_manifest_rejected_for_any_other_version(self):
         actual = os.path.join(
             os.path.dirname(__file__), "docs", "V020_RELEASE_ACCEPTANCE.json")
         with redirect_stderr(io.StringIO()) as output:

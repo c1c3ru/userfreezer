@@ -69,8 +69,8 @@ class ReleaseCandidateTests(unittest.TestCase):
 
     def test_rc_does_not_unlock_unverified_stable(self):
         path = os.path.join(ROOT, "docs", "V020_RELEASE_ACCEPTANCE.json")
-        self.assertEqual(gate.validate_v020_acceptance(gate.read_manifest(path)),
-                         ["63", "49", "54", "56", "review"])
+        self.assertEqual(gate.validate_release_acceptance(gate.read_manifest(path)),
+                         ["49", "54", "56", "63", "edition 10/Education", "review"])
         with redirect_stderr(io.StringIO()) as err:
             self.assertEqual(gate.main(["--version", "0.2.0", "--record", path]), 2)
         self.assertIn("RELEASE BLOCKED", err.getvalue())

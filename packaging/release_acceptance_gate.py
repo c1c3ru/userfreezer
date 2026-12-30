@@ -1,17 +1,24 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Fail-closed DOCUMENTARY acceptance gate for publishing v0.2.0.
+"""Fail-closed DOCUMENTARY acceptance gate for publishing stable releases.
 
 Only accepts reviewer-curated issue-comment evidence links recorded in the
 repository. This is NOT cryptographic verification of a VM, signatures, UAC
 or rollback. Publishing still requires human review of the linked evidence
-and protected release permissions. Other versions are unaffected.
+and protected release permissions.
 """
 import argparse
 import json
+import os
 import re
 import sys
 
+# Single source of truth for Windows versions/EditionIDs (#152).
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "windows"))
+from os_detect import classify
+
+# v0.2.0 always needs these, whatever capabilities its manifest announces.
 REQUIRED = ("63", "49", "54", "56")
 MAX_RECORD_BYTES = 32 * 1024
 _REVIEWER = re.compile(r"[A-Za-z0-9-]{1,39}\Z")
@@ -35,6 +42,20 @@ CAPABILITY_ISSUES = {
     "windows-uwf-ewf-vhdx-protection": ("49", "54", "56", "63"),
     "windows7-native-volume-filter": ("150",),
 }
+_CAPABILITY_PLATFORM = {
+    "linux-overlayfs-protection": "linux",
+    "windows-uwf-ewf-vhdx-protection": "windows",
+    "windows7-native-volume-filter": "windows",
+}
+# Only protection trials certify an edition. Other release requirements
+# (Linux boot, Windows GUI, crash recovery) remain mandatory separately.
+_EDITION_PROOF_ISSUE = {
+    "windows-uwf-ewf-vhdx-protection": "54",
+    "windows7-native-volume-filter": "150",
+}
+# One known client build per supported version, only to reuse classify().
+_EDITION_BUILDS = {"7": 7601, "10": 19045, "11": 26100}
+MAX_EDITIONS = 64
 _CAPABILITY_NAME = re.compile(r"[a-z][a-z0-9]*(-[a-z0-9]+)*\Z")
 _PLATFORM_NAME = re.compile(r"(windows|linux)\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -47,52 +68,6 @@ def _comment_url(value, issue):
     pattern = (r"https://github\.com/c1c3ru/userfreezer/issues/" +
                re.escape(issue) + r"#issuecomment-[1-9][0-9]*\Z")
     return re.fullmatch(pattern, value) is not None
-
-
-def validate_v020_acceptance(record):
-    """Validate the exact evidence manifest; returns issue IDs still blocked."""
-    if not isinstance(record, dict) or set(record) != {
-            "schema", "version", "issues", "review"}:
-        raise ValueError("manifesto de aceite invalido")
-    if (type(record["schema"]) is not int or record["schema"] != 1 or
-            record["version"] != "0.2.0"):
-        raise ValueError("versao/schema de aceite divergente")
-    issues = record["issues"]
-    if not isinstance(issues, dict) or set(issues) != set(REQUIRED):
-        raise ValueError("issues obrigatorias #63 #49 #54 #56 ausentes")
-    blocked = []
-    for issue in REQUIRED:
-        value = issues[issue]
-        if not isinstance(value, dict) or set(value) != {"state", "evidence"}:
-            raise ValueError("estado da issue #%s invalido" % issue)
-        state = value["state"]
-        evidence = value["evidence"]
-        if state not in ("pending", "verified"):
-            raise ValueError("estado de evidencias nao permitido #%s" % issue)
-        if (not isinstance(evidence, list) or len(evidence) > 12 or
-                len(evidence) != len(set(str(v) for v in evidence))):
-            raise ValueError("lista de evidencias invalida #%s" % issue)
-        if not all(_comment_url(v, issue) for v in evidence):
-            raise ValueError("URLs de evidencias nao correspondem a issue #%s" % issue)
-        if state != "verified" or not evidence:
-            blocked.append(issue)
-    review = record["review"]
-    if not isinstance(review, dict) or set(review) != {
-            "approved", "reviewer", "approval_url"}:
-        raise ValueError("revisao de release invalida")
-    if type(review["approved"]) is not bool:
-        raise ValueError("aprovacao deve ser boolean")
-    if review["approved"]:
-        if (not isinstance(review["reviewer"], str) or
-                _REVIEWER.fullmatch(review["reviewer"]) is None or
-                not any(_comment_url(review["approval_url"], issue)
-                        for issue in REQUIRED)):
-            raise ValueError("aprovacao/revisor de release sem referencia")
-    elif review["reviewer"] is not None or review["approval_url"] is not None:
-        raise ValueError("revisao pendente nao pode simular aprovacao")
-    if not review["approved"]:
-        blocked.append("review")
-    return blocked
 
 
 def required_issues_for(capabilities):
@@ -114,19 +89,83 @@ def required_issues_for(capabilities):
     return tuple(sorted(required, key=int))
 
 
+def _capability_for_edition(version, edition):
+    """The only capability that can cover this Windows version/EditionID."""
+    if (not isinstance(version, str) or version not in _EDITION_BUILDS or
+            not isinstance(edition, str)):
+        raise ValueError("versao/edicao do Windows invalida")
+    result = classify(_EDITION_BUILDS[version], edition)
+    if result["capability_state"] == "potential":
+        return "windows-uwf-ewf-vhdx-protection"
+    if result["capability_state"] == "unsupported" and version == "7":
+        return "windows7-native-volume-filter"
+    raise ValueError("edicao do Windows desconhecida: %s/%s" % (version, edition))
+
+
+def _unproven_editions(record):
+    """Check announced Windows editions; return those without evidence (#153).
+
+    Each edition needs its own comments from the relevant protection trial.
+    Linux-only releases declare an empty list.
+    """
+    editions = record["editions"]
+    if not isinstance(editions, list) or len(editions) > MAX_EDITIONS:
+        raise ValueError("lista de edicoes do Windows invalida")
+    seen, covered, unproven = set(), set(), []
+    evidence_owner = {}
+    for entry in editions:
+        if not isinstance(entry, dict) or set(entry) != {
+                "windows_version", "edition", "evidence"}:
+            raise ValueError("entrada de edicao invalida")
+        version, edition = entry["windows_version"], entry["edition"]
+        capability = _capability_for_edition(version, edition)
+        label = "%s/%s" % (version, edition)
+        if capability not in record["capabilities"]:
+            raise ValueError(
+                "edicao %s fora das capacidades anunciadas" % label)
+        if label in seen:
+            raise ValueError("edicao %s duplicada" % label)
+        seen.add(label)
+        covered.add(capability)
+        evidence = entry["evidence"]
+        if (not isinstance(evidence, list) or
+                not all(isinstance(v, str) for v in evidence) or
+                len(evidence) != len(set(evidence))):
+            raise ValueError("lista de evidencias invalida na edicao %s" % label)
+        issue = _EDITION_PROOF_ISSUE[capability]
+        recorded = record["issues"][issue]["evidence"]
+        for url in evidence:
+            if url not in recorded:
+                raise ValueError(
+                    "evidencia da edicao %s nao registrada na issue #%s" %
+                    (label, issue))
+            if url in evidence_owner:
+                raise ValueError(
+                    "evidencia reutilizada entre edicoes %s e %s" %
+                    (evidence_owner[url], label))
+            evidence_owner[url] = label
+        if not evidence:
+            unproven.append("edition " + label)
+    for capability in record["capabilities"]:
+        if (_CAPABILITY_PLATFORM[capability] == "windows" and
+                capability not in covered):
+            raise ValueError("capacidade %s sem edicao do Windows" % capability)
+    return unproven
+
+
 def validate_release_acceptance(record):
     """Fail-closed, capability-scoped acceptance gate (schema 2, #153).
 
-    Generalizes validate_v020_acceptance() beyond one hardcoded version
-    and one hardcoded issue list: the issues that must be `verified` with
-    external evidence are derived from the `capabilities` the manifest
-    itself announces. A release that does not claim a capability is never
-    gated on that capability's issue (e.g. #150 only blocks a release
-    that actually declares "windows7-native-volume-filter").
+    The issues that must be `verified` with external evidence are derived
+    from the `capabilities` the manifest itself announces. A release that
+    does not claim a capability is never gated on that capability's issue
+    (e.g. #150 only blocks a release that actually declares
+    "windows7-native-volume-filter"). Every Windows edition
+    announced must also link evidence collected on that edition.
     """
     if not isinstance(record, dict) or set(record) != {
-            "schema", "version", "platform", "capabilities", "issues",
-            "review", "artifacts"}:
+            "schema", "version", "platform", "capabilities", "editions",
+            "issues", "review", "artifacts"}:
         raise ValueError("manifesto de aceite v2 invalido")
     if type(record["schema"]) is not int or record["schema"] != 2:
         raise ValueError("schema de aceite divergente")
@@ -141,6 +180,11 @@ def validate_release_acceptance(record):
                 _CAPABILITY_NAME.fullmatch(capability) is None):
             raise ValueError("formato de capacidade invalido")
     required = required_issues_for(record["capabilities"])
+    if any(_CAPABILITY_PLATFORM[capability] != platform_name
+           for capability in record["capabilities"]):
+        raise ValueError("capacidade nao corresponde a plataforma anunciada")
+    if record["version"] == "0.2.0" and not set(REQUIRED) <= set(required):
+        raise ValueError("a v0.2.0 exige as issues #63 #49 #54 #56")
     issues = record["issues"]
     if not isinstance(issues, dict) or set(issues) != set(required):
         raise ValueError(
@@ -162,6 +206,7 @@ def validate_release_acceptance(record):
                 "URLs de evidencias nao correspondem a issue #%s" % issue)
         if state != "verified" or not evidence:
             blocked.append(issue)
+    blocked.extend(_unproven_editions(record))
     review = record["review"]
     if not isinstance(review, dict) or set(review) != {
             "approved", "reviewer", "approval_url"}:
@@ -217,7 +262,7 @@ def read_manifest(path):
 
 
 def main(argv=None):
-    """Dispatch to the right validator for the version being published.
+    """Validate the manifest of the version being published.
 
     #153: the old gate only ever checked the literal string "0.2.0" and
     returned 0 ("not applicable") for anything else, including every
@@ -225,9 +270,9 @@ def main(argv=None):
     silent bypass, not a decision that the release is safe. Now only the
     one version already shipped before this gate existed (0.1.13) and
     non-certifying ~rcN previews keep that pass-through; every other
-    version must clear either the historical schema-1 v0.2.0 manifest or
-    a schema-2 manifest whose own declared version matches, or it is
-    fail-closed BLOCKED.
+    version must clear a schema-2 manifest whose own declared version
+    matches, or it is fail-closed BLOCKED. Schema 1 had no Windows edition
+    and is no longer accepted.
     """
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
@@ -240,18 +285,9 @@ def main(argv=None):
         return 0
     try:
         record = read_manifest(args.record)
-        schema = record.get("schema") if isinstance(record, dict) else None
-        if schema == 1:
-            if args.version != "0.2.0":
-                raise ValueError(
-                    "manifesto schema 1 so cobre a v0.2.0 historica")
-            pending = validate_v020_acceptance(record)
-        elif schema == 2:
-            if record.get("version") != args.version:
-                raise ValueError("manifesto nao corresponde a versao publicada")
-            pending = validate_release_acceptance(record)
-        else:
-            raise ValueError("schema de aceite nao reconhecido")
+        pending = validate_release_acceptance(record)
+        if record["version"] != args.version:
+            raise ValueError("manifesto nao corresponde a versao publicada")
     except (OSError, ValueError, TypeError) as exc:
         print("RELEASE BLOCKED: invalid acceptance record: %s" % exc,
               file=sys.stderr)
