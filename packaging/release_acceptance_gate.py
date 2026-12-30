@@ -47,6 +47,12 @@ _CAPABILITY_PLATFORM = {
     "windows-uwf-ewf-vhdx-protection": "windows",
     "windows7-native-volume-filter": "windows",
 }
+# Only protection trials certify an edition. Other release requirements
+# (Linux boot, Windows GUI, crash recovery) remain mandatory separately.
+_EDITION_PROOF_ISSUE = {
+    "windows-uwf-ewf-vhdx-protection": "54",
+    "windows7-native-volume-filter": "150",
+}
 # One known client build per supported version, only to reuse classify().
 _EDITION_BUILDS = {"7": 7601, "10": 19045, "11": 26100}
 MAX_EDITIONS = 64
@@ -99,14 +105,14 @@ def _capability_for_edition(version, edition):
 def _unproven_editions(record):
     """Check announced Windows editions; return those without evidence (#153).
 
-    Each edition links comments already recorded in the issues of the
-    capability that covers it, so proof from one edition is never silently
-    extended to another. Linux-only releases declare an empty list.
+    Each edition needs its own comments from the relevant protection trial.
+    Linux-only releases declare an empty list.
     """
     editions = record["editions"]
     if not isinstance(editions, list) or len(editions) > MAX_EDITIONS:
         raise ValueError("lista de edicoes do Windows invalida")
     seen, covered, unproven = set(), set(), []
+    evidence_owner = {}
     for entry in editions:
         if not isinstance(entry, dict) or set(entry) != {
                 "windows_version", "edition", "evidence"}:
@@ -126,11 +132,18 @@ def _unproven_editions(record):
                 not all(isinstance(v, str) for v in evidence) or
                 len(evidence) != len(set(evidence))):
             raise ValueError("lista de evidencias invalida na edicao %s" % label)
-        recorded = [url for issue in CAPABILITY_ISSUES[capability]
-                    for url in record["issues"][issue]["evidence"]]
-        if not all(url in recorded for url in evidence):
-            raise ValueError(
-                "evidencia da edicao %s nao registrada nas issues exigidas" % label)
+        issue = _EDITION_PROOF_ISSUE[capability]
+        recorded = record["issues"][issue]["evidence"]
+        for url in evidence:
+            if url not in recorded:
+                raise ValueError(
+                    "evidencia da edicao %s nao registrada na issue #%s" %
+                    (label, issue))
+            if url in evidence_owner:
+                raise ValueError(
+                    "evidencia reutilizada entre edicoes %s e %s" %
+                    (evidence_owner[url], label))
+            evidence_owner[url] = label
         if not evidence:
             unproven.append("edition " + label)
     for capability in record["capabilities"]:

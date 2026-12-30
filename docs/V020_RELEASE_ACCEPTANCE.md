@@ -78,9 +78,14 @@ Toda versão estável, inclusive a v0.2.0, usa o schema 2, que lista em
 
 - `windows_version` é `7` (SP1), `10` ou `11`; `edition` é o `EditionID` do
   registro, reconhecido por `packaging/windows/os_detect.py`.
-- `evidence` só aceita comentários já listados em `issues`, nas issues da
-  capacidade que cobre aquela edição. A prova de uma edição não vale para
-  outra: lista vazia bloqueia a release e a mensagem cita a edição.
+- Em `editions`, cada URL de `evidence` deve constar em `issues` na #54
+  para UWF, EWF/FBWF ou VHDX, ou na #150 para o filtro nativo do Windows 7.
+  As provas gerais das issues #49, #56 e #63 continuam obrigatórias para
+  a v0.2.0 e não servem como prova de proteção de uma edição.
+- Use comentários distintos para cada combinação de versão e edição.
+  Mesmo quando um relatório reúne vários ensaios, registre um comentário
+  por combinação com o resultado correspondente. Repetir uma URL entre
+  combinações ou deixar a lista vazia bloqueia a publicação.
 - Toda capacidade Windows precisa de ao menos uma edição. Edição
   desconhecida, repetida ou fora da capacidade anunciada é recusada.
 - O Windows 7 comum só entra com `windows7-native-volume-filter` (#150); o
